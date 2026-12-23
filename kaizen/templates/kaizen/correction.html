@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Request correction') }}{% endblock %}
+{% block content %}
+{% from "_macros.html" import page_header, voice_bar with context %}
+{{ page_header(_('Request correction') ~ ' – ' ~ k.kaizen_no,
+   _('This kaizen is already approved. Write what must be changed. The request goes to the Kaizen coordinator’s approval queue.'),
+   crumbs=[(_('My Kaizens'), url_for('kaizens.my')), (k.kaizen_no, url_for('kaizens.view', kid=k.id))]) }}
+<div class="row g-3">
+<div class="col-lg-5 order-lg-2">
+<div class="card card-body small">
+  <div class="text-muted text-uppercase fw-bold" style="font-size:.7rem;letter-spacing:.08em">{{ _('Approved kaizen') }}</div>
+  <div class="mt-1"><strong>{{ k.part_machine }}</strong> · {{ k.cell_name }}</div>
+  <div class="mt-1">{{ k.idea }}</div>
+</div>
+</div>
+<div class="col-lg-7">
+<form method="post" class="card card-body" data-dirty-guard>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% set voice = voice_typing_on() %}
+  {% if voice %}{{ voice_bar() }}{% endif %}
+  <label class="form-label req" for="request_text">{{ _('What must be corrected?') }}</label>
+  {% if voice %}<div class="voice-field">{% endif %}
+  <textarea class="form-control" id="request_text" name="request_text" rows="4" required minlength="5" maxlength="2000"
+            placeholder="{{ _('e.g. HD implemented should be 3, not 2. Pillar should be PM.') }}"{{ ' data-voice' if voice }}></textarea>
+  {% if voice %}</div>{% endif %}
+  <div class="mb-3"></div>
+  <div class="d-flex gap-2 mt-2">
+    <button class="btn btn-warning btn-lg">{{ _('Send request') }}</button>
+    <a class="btn btn-link btn-lg" href="{{ url_for('kaizens.view', kid=k.id) }}">{{ _('Cancel') }}</a>
+  </div>
+</form>
+</div>
+</div>
+{% endblock %}

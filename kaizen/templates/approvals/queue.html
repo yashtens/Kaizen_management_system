@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pqcdsm_badges, page_header with context %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ _('Approval Queue') }}{% endblock %}
+{% macro approve_text(k) -%}
+  {%- if not final -%}{{ _('Approve & send to Admin') }}{%- else -%}{{ _('Final approve') }}{%- endif -%}
+{%- endmacro %}
+{% macro step_line(k) -%}
+  <div class="approval-steps small mt-2">
+    <span class="as-step done">{{ icon('check', 13) }} {{ _('Submitted') }} {{ k.submitted_at|d if k.submitted_at }}</span>
+    <span class="as-arrow" aria-hidden="true">→</span>
+    {% if k.hod_approved_at %}
+    <span class="as-step done">{{ icon('check', 13) }} {{ _('HOD approved') }}{% if k.hod_approver_name %} · {{ k.hod_approver_name }}{% endif %} {{ k.hod_approved_at|d }}</span>
+    {% elif k.cell_id not in hod_cells %}
+    <span class="as-step warn">{{ _('No HOD in this department – Admin approves') }}</span>
+    {% else %}
+    <span class="as-step now">{{ _('Waiting for HOD') }}</span>
+    {% endif %}
+    <span class="as-arrow" aria-hidden="true">→</span>
+    <span class="as-step {{ 'now' if k.hod_approved_at else '' }}">{{ _('Admin final approval') }}</span>
+  </div>
+{%- endmacro %}
+{% macro approve_card(k, bulk, locked=false) -%}
+    <div class="card mb-3 approve-card" data-search="{{ [k.kaizen_no, k.cell_name, k.part_machine, k.implemented_by, k.team_members, k.idea]|select|join(' ')|lower }}">
+      <div class="card-body">
+        <div class="ac-head">
+          <label class="form-check-label d-flex gap-2 align-items-start mb-0">
+            {% if bulk %}<input type="checkbox" class="form-check-input mt-1 bulk-check" name="ids" value="{{ k.id }}" form="bulkForm"
+                   aria-label="{{ _('Tick {no} for bulk approval', no=k.kaizen_no) }}">{% endif %}
+            <span><a class="ac-no" href="{{ url_for('kaizens.view', kid=k.id) }}" title="{{ _('Open full kaizen') }}">{{ k.kaizen_no }}</a>
+              <span class="ac-meta d-block">{{ k.cell_name }} · {{ k.impl_date|d }} · {{ _('by') }} {{ k.implemented_by }}{% if k.team_members %}, {{ k.team_members }}{% endif %}</span></span>
+          </label>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            {% if final and k.hod_approved_at %}<span class="hod-tick" title="{{ _('HOD approved') }}{% if k.hod_approver_name %} · {{ k.hod_approver_name }}{% endif %}">{{ icon('check', 15) }} {{ _('HOD approved') }}</span>
+            {% elif locked %}<span class="hod-wait">{{ icon('clock', 15) }} {{ _('Waiting for HOD') }}</span>{% endif %}
+            <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('kaizens.view', kid=k.id) }}">{{ icon('eye', 15) }} {{ _('Full view') }}</a>
+          </div>
+        </div>
+        {{ step_line(k) }}
+        <div class="mt-2 d-flex flex-wrap align-items-center gap-2"><strong>{{ k.part_machine }}</strong> {{ pqcdsm_badges(k.pqcdsm) }}
+          <span class="text-muted small">{{ [k.pillar_name, k.theme_display] | select | join(" · ") }}</span></div>
+        <dl>
+          <dt>{{ _('Idea') }}</dt><dd>{{ k.idea }}</dd>
+          <dt>{{ _('Benefit') }}</dt><dd>{{ k.benefit }}</dd>
+          <dt>{{ _('HD / MP') }}</dt><dd>{{ _('HD') }} {{ k.hd_implemented }}/{{ k.hd_applicable }} · {{ _('MP') }} {{ _(k.mp_worthy) if k.mp_worthy else '' }}</dd>
+        </dl>
+        <form method="post" class="ac-actions js-decide">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input class="form-control" name="remarks" maxlength="1000" placeholder="{{ _('Remarks (required to return)') }}" aria-label="{{ _('Remarks for {no}', no=k.kaizen_no) }}"{{ ' data-voice' if voice_typing_on() }}>
+          {% if locked %}
+          <button type="button" class="btn btn-success approve-locked" disabled aria-disabled="true" aria-describedby="lock_{{ k.id }}">{{ icon('lock', 16) }} {{ approve_text(k) }}</button>
+          {% else %}
+          <button class="btn btn-success" formaction="{{ url_for('approvals.approve', kid=k.id) }}">{{ icon('check', 16) }} {{ approve_text(k) }}</button>
+          {% endif %}
+          <button class="btn btn-outline-danger" data-need-remarks formaction="{{ url_for('approvals.return_kaizen', kid=k.id) }}">{{ _('Return') }}</button>
+          <a class="btn btn-outline-primary" href="{{ url_for('kaizens.edit', kid=k.id) }}">{{ icon('edit', 15) }} {{ _('Edit') if locked else _('Edit & approve') }}</a>
+        </form>
+        {% if locked %}<div class="lock-hint" id="lock_{{ k.id }}">{{ icon('lock', 13) }} {{ _('Approve unlocks after the HOD of {dept} approves this kaizen.', dept=k.cell_name or _('the department')) }}</div>{% endif %}
+      </div>
+    </div>
+{%- endmacro %}
+{% block content %}
+{{ page_header(_('Approval Queue'), _('Step 2 of 2: give the final approval to kaizens the HOD has approved (green tick). Kaizens still with their HOD are under “Waiting for HOD” – their Approve button unlocks once the HOD approves.') if final
+               else _('Step 1 of 2: check each kaizen of your department, then approve (it goes to Admin for final approval), return with remarks, or edit first.')) }}
+
+<ul class="nav nav-pills mb-3" role="tablist">
+  <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabNew" type="button" role="tab" aria-controls="tabNew" aria-selected="true">
+    {{ _('Waiting for final approval') if final else _('Waiting for your approval') }} <span class="tab-count{{ ' is-zero' if not pending }}">{{ pending|length }}</span></button></li>
+  {% if final %}<li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabHod" type="button" role="tab" aria-controls="tabHod" aria-selected="false">
+    {{ _('Waiting for HOD') }} <span class="tab-count{{ ' is-zero' if not at_hod }}">{{ at_hod|length }}</span></button></li>{% endif %}
+  <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabCorr" type="button" role="tab" aria-controls="tabCorr" aria-selected="false">
+    {{ _('Correction requests') }} <span class="tab-count{{ ' is-zero' if not corrections }}">{{ corrections|length }}</span></button></li>
+</ul>
+
+<div class="tab-content">
+  <!-- New submissions -->
+  <div class="tab-pane fade show active" id="tabNew" role="tabpanel">
+    {% if pending %}
+    <form method="post" action="{{ url_for('approvals.bulk_approve') }}" id="bulkForm" class="bulk-bar"
+          data-confirm="{{ _('Approve all ticked kaizens?') }}" data-confirm-ok="{{ _('Approve') }}" data-confirm-tone="success">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="form-check-label d-flex align-items-center gap-2 mb-0">
+        <input type="checkbox" class="form-check-input mt-0" id="checkAll"> {{ _('Select all') }}</label>
+      <span class="bulk-count text-muted" id="bulkCount" aria-live="polite">{{ _('{n} selected', n=0) }}</span>
+      <div class="table-search ms-auto d-none d-md-block">
+        {{ icon('search', 16) }}<input class="form-control form-control-sm" id="queueSearch" placeholder="{{ _('Filter by no., cell, part, name…') }}" aria-label="{{ _('Filter the list') }}">
+      </div>
+      <button class="btn btn-success" id="bulkBtn" disabled>{{ icon('check', 16) }} {{ _('Approve ticked') }}</button>
+    </form>
+    {% endif %}
+    {% for k in pending %}
+    {{ approve_card(k, true) }}
+    {% else %}
+    <div class="card"><div class="empty-state"><span class="es-ico">{{ icon('check', 26) }}</span>
+      <div class="fw-semibold text-body">{{ _('All caught up') }}</div>
+      <div class="small">{{ _('No kaizens are waiting for approval. 👍') }}</div></div></div>
+    {% endfor %}
+    <div class="card d-none" id="queueNoMatch"><div class="empty-state py-4"><div class="small">{{ _('No kaizen matches this filter.') }}</div></div></div>
+  </div>
+
+  {% if final %}
+  <!-- Still with the HOD: Admin can look, return or edit, but not approve yet -->
+  <div class="tab-pane fade" id="tabHod" role="tabpanel">
+    <p class="small text-muted">{{ _('These kaizens have not been approved by their HOD yet. The Approve button stays locked until the HOD approves; then the kaizen moves to “Waiting for final approval” with a green tick.') }}</p>
+    {% for k in at_hod %}
+    {{ approve_card(k, false, true) }}
+    {% else %}
+    <div class="card"><div class="empty-state"><span class="es-ico">{{ icon('check', 26) }}</span>
+      <div class="small">{{ _('No kaizens are waiting for an HOD.') }}</div></div></div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Correction requests -->
+  <div class="tab-pane fade" id="tabCorr" role="tabpanel">
+    {% for c in corrections %}
+    <div class="card mb-3 approve-card">
+      <div class="card-body">
+        <div class="ac-head"><a class="ac-no" href="{{ url_for('kaizens.view', kid=c.kaizen_id) }}" title="{{ _('Open full kaizen') }}">{{ c.kaizen_no }}</a><span class="ac-meta">{{ c.created_at }}</span></div>
+        <div class="ac-meta">{{ c.cell_name }} · {{ c.part_machine }}</div>
+        <div class="mt-2"><strong>{{ _('{name} asks:', name=c.requester) }}</strong> <span class="pre">{{ c.request_text }}</span></div>
+        <div class="ac-actions">
+          <a class="btn btn-primary" href="{{ url_for('kaizens.edit', kid=c.kaizen_id, correction=c.id) }}">{{ icon('edit', 15) }} {{ _('Edit kaizen & close request') }}</a>
+          <form method="post" action="{{ url_for('approvals.reject_correction', cid=c.id) }}" class="d-flex gap-2 flex-grow-1">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input class="form-control" name="remarks" placeholder="{{ _('Reason for rejecting') }}" required maxlength="500" aria-label="{{ _('Reason for rejecting') }}"{{ ' data-voice' if voice_typing_on() }}>
+            <button class="btn btn-outline-danger">{{ _('Reject') }}</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% else %}
+    <div class="card"><div class="empty-state"><span class="es-ico">{{ icon('edit', 26) }}</span>
+      <div class="fw-semibold text-body">{{ _('No correction requests') }}</div>
+      <div class="small">{{ _('Requests to change approved kaizens will appear here.') }}</div></div></div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var all = document.getElementById('checkAll'), btn = document.getElementById('bulkBtn');
+  var bar = document.getElementById('bulkForm'), out = document.getElementById('bulkCount');
+  var checks = Array.prototype.slice.call(document.querySelectorAll('.bulk-check'));
+  var visible = function (c) { return !c.closest('.approve-card').classList.contains('d-none'); };
+  function update() {
+    var n = 0;
+    checks.forEach(function (c) {
+      c.closest('.approve-card').classList.toggle('is-selected', c.checked);
+      if (c.checked) n++;
+    });
+    if (out) { out.textContent = AFPL.t('{n} selected', { n: n }); out.classList.toggle('text-muted', !n); }
+    if (btn) btn.disabled = !n;
+    if (bar) bar.classList.toggle('has-selection', n > 0);
+    var vis = checks.filter(visible);
+    if (all) {
+      var ticked = vis.filter(function (c) { return c.checked; }).length;
+      all.checked = vis.length > 0 && ticked === vis.length;
+      all.indeterminate = ticked > 0 && ticked < vis.length;
+    }
+  }
+  checks.forEach(function (c) { c.addEventListener('change', update); });
+  if (all) all.addEventListener('change', function () {
+    checks.forEach(function (c) { if (visible(c)) c.checked = all.checked; });
+    update();
+  });
+  if (btn) btn.addEventListener('click', function () {
+    var n = checks.filter(function (c) { return c.checked; }).length;
+    bar.setAttribute('data-confirm', n === 1 ? AFPL.t('Approve 1 ticked kaizen?')
+                                               : AFPL.t('Approve {n} ticked kaizens?', { n: n }));
+  });
+
+  // Quick filter of the cards
+  var q = document.getElementById('queueSearch'), none = document.getElementById('queueNoMatch');
+  if (q) q.addEventListener('input', function () {
+    var s = q.value.trim().toLowerCase(), shown = 0;
+    document.querySelectorAll('#tabNew .approve-card').forEach(function (card) {
+      var hit = !s || card.getAttribute('data-search').indexOf(s) >= 0;
+      card.classList.toggle('d-none', !hit);
+      if (!hit) { var c = card.querySelector('.bulk-check'); if (c) c.checked = false; }
+      if (hit) shown++;
+    });
+    none.classList.toggle('d-none', shown > 0);
+    update();
+  });
+
+  // "Return" needs remarks: say so on the spot instead of after a page load
+  document.querySelectorAll('form.js-decide').forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+      var r = f.querySelector('[name=remarks]');
+      r.classList.remove('is-invalid');
+      if (e.submitter && e.submitter.hasAttribute('data-need-remarks') && !r.value.trim()) {
+        e.preventDefault();
+        r.classList.add('is-invalid'); r.focus();
+        AFPL.toast(AFPL.t('Write remarks so the employee knows what to fix, then press Return.'), 'warning');
+        return;
+      }
+      f.closest('.approve-card').classList.add('leaving');
+    });
+    f.addEventListener('input', function () { f.querySelector('[name=remarks]').classList.remove('is-invalid'); });
+  });
+  update();
+})();
+</script>
+{% endblock %}

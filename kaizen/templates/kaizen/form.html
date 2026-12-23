@@ -1,0 +1,474 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_error, invalid, options, voice_bar with context %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ _('Edit') ~ ' ' ~ (k.kaizen_no or _('Draft')) if k else _('Add Kaizen') }}{% endblock %}
+
+{# ---------- small helpers ---------- #}
+{% macro val(name) -%}
+  {%- set x = v.get(name) -%}
+  {%- if x is none -%}{%- elif x is float and x == x|int -%}{{ x|int }}{%- else -%}{{ x }}{%- endif -%}
+{%- endmacro %}
+
+{% macro req_mark(name) -%}{{ ' req' if name in required }}{%- endmacro %}
+
+{% macro textarea(name, label, rows=3, placeholder='', hint='') -%}
+  <div class="mb-3">
+    <label class="form-label{{ req_mark(name) }}" for="{{ name }}">{{ label }}</label>
+    {%- if voice_typing_on() %}<div class="voice-field">{% endif %}
+    <textarea class="form-control{{ invalid(errors, name) }}" id="{{ name }}" name="{{ name }}" rows="{{ rows }}"
+              maxlength="3000" placeholder="{{ placeholder }}"{{ ' data-voice' if voice_typing_on() }}>{{ v.get(name) or '' }}</textarea>
+    {%- if voice_typing_on() %}</div>{% endif %}
+    {% if hint %}<div class="form-text">{{ hint }}</div>{% endif %}
+    {{ field_error(errors, name) }}
+  </div>
+{%- endmacro %}
+
+{% macro line(name, label, placeholder='', maxlen=150, cls='col-md-4', voice=false) -%}
+  <div class="{{ cls }}">
+    <label class="form-label{{ req_mark(name) }}" for="{{ name }}">{{ label }}</label>
+    <input class="form-control{{ invalid(errors, name) }}" id="{{ name }}" name="{{ name }}"
+           maxlength="{{ maxlen }}" placeholder="{{ placeholder }}" value="{{ v.get(name) or '' }}"{{ ' data-voice' if voice and voice_typing_on() }}>
+    {{ field_error(errors, name) }}
+  </div>
+{%- endmacro %}
+
+{% macro metrics_block(side) -%}
+  {%- set ns = namespace(has=false) -%}
+  {%- for key, label in metrics if v.get(side ~ '_' ~ key) not in (none, '') %}{% set ns.has = true %}{% endfor %}
+  <details class="mb-3" {{ 'open' if ns.has }}>
+    <summary class="text-primary">{{ _('Add numbers (optional): Prod/Hr, set-up time, PPM, cost…') }}</summary>
+    <div class="row g-2 mt-1">
+      {% for key, label in metrics %}
+      {% set name = side ~ '_' ~ key %}
+      <div class="col-6 col-md-4">
+        <label class="form-label small" for="{{ name }}">{{ label }}</label>
+        <input class="form-control{{ invalid(errors, name) }}" id="{{ name }}" name="{{ name }}" type="number"
+               min="0" step="any" inputmode="decimal" value="{{ val(name) }}">
+        {{ field_error(errors, name) }}
+      </div>
+      {% endfor %}
+    </div>
+  </details>
+{%- endmacro %}
+
+{% macro photo_block(name, label) -%}
+  <div class="mb-3">
+    <label class="form-label" for="{{ name }}">{{ label }} ({{ _('optional') }})</label>
+    {% if v.get(name) %}
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <img src="{{ url_for('kaizens.photo', name=v[name]) }}" class="thumb" alt="{{ label }}">
+        <label class="form-check-label"><input type="checkbox" class="form-check-input" name="remove_{{ name }}" value="1"> {{ _('Remove photo') }}</label>
+      </div>
+    {% endif %}
+    {# Drop a photo on the box, or tap it to open the camera / gallery (the file box covers the whole area) #}
+    <div class="drop-zone">
+      <span class="dz-ico" aria-hidden="true">{{ icon('camera', 20) }}</span>
+      <span class="dz-text" id="{{ name }}_hint"><b>{{ _('Drop a photo here or tap to choose') }}</b>{{ _('Photo is made smaller automatically (max 2 MB).') }}</span>
+      <input class="form-control{{ invalid(errors, name) }} js-photo" id="{{ name }}" name="{{ name }}" type="file"
+             accept="image/*" aria-describedby="{{ name }}_hint">
+    </div>
+    {# Preview of the chosen photo, filled by AFPL.photoPreview (app.js) #}
+    <div class="photo-preview" id="{{ name }}_preview" hidden></div>
+    {{ field_error(errors, name) }}
+  </div>
+{%- endmacro %}
+
+{% block content %}
+<div class="page-head">
+  <div class="min-w-0">
+    <nav class="crumbs" aria-label="{{ _('Breadcrumb') }}"><a href="{{ url_for('kaizens.my') }}">{{ _('My Kaizens') }}</a><span aria-hidden="true">›</span><span>{{ _('Edit') if k else _('New') }}</span></nav>
+    <h1 class="page-title">{% if k %}{{ _('Edit kaizen') }} {{ k.kaizen_no or _('(draft)') }}{% else %}{{ _('Add New Kaizen') }}{% endif %}
+      {% if k %}<span class="badge status-{{ k.status|lower }}">{{ status_label(k.status) }}</span>{% endif %}</h1>
+    <p class="page-sub">{{ _('Only the boxes marked') }} <span class="text-danger">*</span> {{ _('must be filled. Everything else is optional – fill what you know and submit; you or the coordinator can complete the rest later.') }}</p>
+  </div>
+  <div class="page-actions">
+    <div class="fill-meter d-print-none" title="{{ _('How much of the kaizen sheet is filled') }}">
+      <div class="fm-bar"><span id="fillBar"></span></div>
+      <div class="fm-text"><b id="fillPct">0%</b> <small>{{ _('of the sheet filled') }}</small></div>
+    </div>
+  </div>
+</div>
+
+{% if k and k.status == 'Returned' and k.remarks %}
+<div class="alert alert-danger"><strong>{{ _('Returned by coordinator:') }}</strong> {{ k.remarks }}</div>
+{% endif %}
+{% if correction %}
+<div class="alert alert-info"><strong>{{ _('Correction requested by {name}:', name=correction.requester) }}</strong><br>{{ correction.request_text }}</div>
+{% endif %}
+
+{% if not k %}
+<details class="card card-body mb-3 copy-box" {{ 'open' if v.get('copied_from_no') }}>
+  <summary class="fw-semibold">{{ _('Copy from existing kaizen (for HD on similar machine / part)') }}</summary>
+  <form method="get" action="{{ url_for('kaizens.new') }}" class="d-flex gap-2 mt-2" role="search">
+    <input class="form-control" name="copy" id="copySearch" list="copyList" placeholder="{{ _('Type kaizen no. or part name') }}"
+           autocomplete="off">
+    <datalist id="copyList"></datalist>
+    <button class="btn btn-outline-primary">{{ _('Copy') }}</button>
+  </form>
+  {% if v.get('copied_from_no') %}<div class="small text-success mt-2">{{ _('Copied from {no}', no=v.copied_from_no) }}</div>{% endif %}
+</details>
+{% endif %}
+
+<form method="post" enctype="multipart/form-data" novalidate id="kaizenForm" data-dirty-guard
+      action="{{ request.full_path if k else url_for('kaizens.new') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if k %}<input type="hidden" name="row_version" value="{{ k.row_version }}">{% endif %}
+  {% if v.get('copied_from_id') %}<input type="hidden" name="copied_from_id" value="{{ v.copied_from_id }}">{% endif %}
+  {% if correction %}<input type="hidden" name="correction" value="{{ correction.id }}">{% endif %}
+  {% if voice_typing_on() %}{{ voice_bar() }}{% endif %}
+
+  <!-- ============ 1. Where ============ -->
+  <div class="card mb-3"><div class="card-body">
+    <h2 class="form-section"><span class="fs-ico" aria-hidden="true">{{ icon('map-pin', 17) }}</span>{{ _('1. Where') }}</h2>
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label req" for="cell_id">{{ _('Department') }}</label>
+        {% if g.user.role == 'employee' %}
+        {# A Supervisor fills kaizens of the own department only (also enforced on the server) #}
+        <select class="form-select form-select-lg{{ invalid(errors, 'cell_id') }}" id="cell_id" name="cell_id" aria-describedby="cellLock">
+          {{ options(cells|selectattr('id', 'equalto', g.user.cell_id)|list, g.user.cell_id) }}
+        </select>
+        <div class="form-text" id="cellLock">{{ icon('lock', 13) }} {{ _('Your own department (Supervisor login).') }}</div>
+        {% else %}
+        <select class="form-select form-select-lg{{ invalid(errors, 'cell_id') }}" id="cell_id" name="cell_id">
+          {{ options(cells, v.get('cell_id')) }}
+        </select>
+        {% endif %}
+        {{ field_error(errors, 'cell_id') }}
+      </div>
+
+      <!-- Part / machine: chosen from the list kept in Settings, never typed -->
+      <div class="col-md-6">
+        <label class="form-label req" for="machine_id">{{ _('Part Name / Machine Name') }}</label>
+        <select class="form-select form-select-lg{{ invalid(errors, 'machine_id') }}" id="machine_id"
+                name="machine_id" data-picker data-picker-label="{{ _('Part Name / Machine Name') }}"
+                data-dept="#cell_id">
+          <option value="">{{ _('-- Select --') }}</option>
+          {% for m in machines if m.active or (v.get('machine_id')|string) == (m.id|string) %}
+          <option value="{{ m.id }}" data-cell="{{ m.cell_id or '' }}" data-code="{{ m.code or '' }}"
+                  {{ 'selected' if (v.get('machine_id')|string) == (m.id|string) }}>{{ m.name }}{% if m.code and m.code != m.name %} ({{ m.code }}){% endif %}{{ ' (' ~ _('inactive') ~ ')' if not m.active }}</option>
+          {% endfor %}
+        </select>
+        {{ field_error(errors, 'machine_id') }}
+        {% if user_is_manager %}
+        <div class="form-text">
+          {{ _('Not in the list?') }}
+          <a href="{{ url_for('settings.masters', kind='machines') }}" target="_blank" rel="noopener">{{ _('Add it in Settings → Parts / Machines') }}</a>
+        </div>
+        {% else %}
+        <div class="form-text">{{ _('Not in the list? Ask your HOD or the Kaizen coordinator to add it.') }}</div>
+        {% endif %}
+        {% if k and not v.get('machine_id') and v.get('part_machine') %}
+        <div class="form-text text-warning-emphasis">{{ _('Old entry: “{name}”. Please pick the matching name from the list.', name=v.part_machine) }}</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <details class="mt-3 sheet-extra" {{ 'open' if v.get('circle_no') or v.get('equipment_no') or v.get('cell_no') or v.get('operation') or v.get('equipment_name') or v.get('cell_name_text') }}>
+      <summary>{{ _('Sheet heading: circle, equipment, cell no., operation (optional)') }}</summary>
+      <div class="row g-3 mt-1">
+        {{ line('circle_no', _('Circle no. / name'), _('e.g. KK-02 / Foundry Circle'), 100) }}
+        {{ line('equipment_no', _('Equipment no.'), _('e.g. LPDC-03'), 100) }}
+        {{ line('equipment_name', _('Equipment name'), _('e.g. Low pressure die casting machine'), 150, voice=true) }}
+        {{ line('cell_no', _('Cell no.'), '', 50) }}
+        {{ line('cell_name_text', _('Cell name'), _('e.g. LT Room'), 100, voice=true) }}
+        {{ line('operation', _('Operation'), _('e.g. LPDC / Utility area'), 150, voice=true) }}
+      </div>
+    </details>
+  </div></div>
+
+  <!-- ============ 2. Type of kaizen ============ -->
+  <div class="card mb-3"><div class="card-body">
+    <h2 class="form-section"><span class="fs-ico" aria-hidden="true">{{ icon('tag', 17) }}</span>{{ _('2. Type of kaizen') }}</h2>
+    <label class="form-label{{ req_mark('pqcdsm') }} d-block">{{ _('Result – P / Q / C / D / S / M (tick one or more)') }}</label>
+    <div class="pq-group mb-1" role="group" aria-label="{{ _('P/Q/C/D/S/M') }}">
+      {% for l in PQCDSM %}
+      <input type="checkbox" class="btn-check" name="pqcdsm" value="{{ l }}" id="pq{{ l }}" autocomplete="off"
+             {{ 'checked' if l in (v.get('pqcdsm') or []) }}>
+      <label class="btn btn-outline-primary" for="pq{{ l }}"><span class="pq-letter">{{ l }}</span><span class="pq-word">{{ pq_label(l) }}</span></label>
+      {% endfor %}
+    </div>
+    {{ field_error(errors, 'pqcdsm') }}
+    <div class="row g-3 mt-1">
+      <div class="col-md-4">
+        <label class="form-label{{ req_mark('pillar_id') }}" for="pillar_id">{{ _('Activity / Pillar') }}</label>
+        <select class="form-select form-select-lg{{ invalid(errors, 'pillar_id') }}" id="pillar_id" name="pillar_id">
+          {{ options(pillars, v.get('pillar_id')) }}
+        </select>
+        {{ field_error(errors, 'pillar_id') }}
+      </div>
+      <div class="col-md-4">
+        <label class="form-label{{ req_mark('theme_id') }}" for="theme_id">{{ _('Kaizen Theme') }}</label>
+        <select class="form-select form-select-lg{{ invalid(errors, 'theme_id') }}" id="theme_id" name="theme_id">
+          <option value="">{{ _('-- Select --') }}</option>
+          {% for t in themes if t.active or (v.get('theme_id')|string) == (t.id|string) %}
+          <option value="{{ t.id }}" data-other="{{ 1 if t.name|lower == 'other' else 0 }}"
+                  {{ 'selected' if (v.get('theme_id')|string) == (t.id|string) }}>{{ t.name }}</option>
+          {% endfor %}
+        </select>
+        {{ field_error(errors, 'theme_id') }}
+        <div id="themeOtherBox" class="mt-2">
+          <input class="form-control{{ invalid(errors, 'theme_other') }}" name="theme_other" id="theme_other" maxlength="150"
+                 placeholder="{{ _('Write the theme') }}" value="{{ v.get('theme_other') or '' }}"{{ ' data-voice' if voice_typing_on() }}>
+          {{ field_error(errors, 'theme_other') }}
+        </div>
+      </div>
+      {{ line('kaizen_type', _('Type'), _('e.g. Before / After'), 100, 'col-6 col-md-2') }}
+      {{ line('loss_no', _('Loss no.'), '', 50, 'col-6 col-md-2') }}
+    </div>
+  </div></div>
+
+  <!-- ============ 3. The kaizen itself ============ -->
+  <div class="card mb-3"><div class="card-body">
+    <h2 class="form-section"><span class="fs-ico" aria-hidden="true">{{ icon('bulb', 17) }}</span>{{ _('3. Kaizen details') }}</h2>
+    {{ textarea('idea', _('Kaizen Idea'), 3, _('What did you change?')) }}
+    <div class="row g-3 mb-3">
+      <div class="col-md-6"><div class="before-box">
+        {{ textarea('before_text', _('Problem / Present status'), 4, _('Situation before the kaizen')) }}
+        {{ metrics_block('before') }}
+        {{ photo_block('before_photo', _('Before photo')) }}
+      </div></div>
+      <div class="col-md-6"><div class="after-box">
+        {{ textarea('countermeasure', _('Countermeasure'), 4, _('What exactly was done to solve it')) }}
+        {{ textarea('after_text', _('After Status'), 3, _('Situation after the kaizen')) }}
+        {{ metrics_block('after') }}
+        {{ photo_block('after_photo', _('After photo')) }}
+      </div></div>
+    </div>
+    <div class="row g-3">
+      <div class="col-md-6">{{ textarea('bench_mark', _('Bench mark'), 2, _('What was the practice before')) }}</div>
+      <div class="col-md-6">{{ textarea('target_text', _('Target'), 2, _('What you aimed for')) }}</div>
+    </div>
+    {{ textarea('benefit', _('Benefit'), 3, _('e.g. Set-up time reduced from 45 to 20 min')) }}
+    {{ textarea('results_text', _('Results'), 3, _('Measured result, e.g. response time 5-10 seconds, 8 hours downtime avoided')) }}
+  </div></div>
+
+  <!-- ============ 4. Why-why analysis & root cause ============ -->
+  <div class="card mb-3"><div class="card-body">
+    <h2 class="form-section"><span class="fs-ico" aria-hidden="true">{{ icon('help', 17) }}</span>{{ _('4. Why-why analysis and root cause') }}</h2>
+    <p class="small text-muted">{{ _('Optional, but it makes the kaizen much stronger. Ask “why?” until you reach the real cause.') }}</p>
+    <div class="why-list" id="whyList">
+      {% for i in range(1, 6) %}
+      {% set name = 'why' ~ i %}
+      <div class="why-row {{ 'd-none' if i > 2 and not v.get(name) and not v.get('why' ~ (i - 1)) }}" data-why="{{ i }}">
+        <span class="why-badge">W{{ i }}</span>
+        {% if voice_typing_on() %}<div class="voice-field">{% endif %}
+        <input class="form-control{{ invalid(errors, name) }}" id="{{ name }}" name="{{ name }}" maxlength="1000"
+               placeholder="{{ _('Why {n}…', n=i) }}" value="{{ v.get(name) or '' }}"{{ ' data-voice' if voice_typing_on() }}>
+        {% if voice_typing_on() %}</div>{% endif %}
+        {{ field_error(errors, name) }}
+      </div>
+      {% endfor %}
+    </div>
+    <button type="button" class="btn btn-sm btn-outline-secondary mt-2" id="addWhy">{{ icon('plus', 15) }} {{ _('Add one more why') }}</button>
+    <div class="mt-3">{{ textarea('root_cause', _('Root cause'), 2, _('The real cause found by the why-why analysis')) }}</div>
+  </div></div>
+
+  <!-- ============ 5. When and who ============ -->
+  <div class="card mb-3"><div class="card-body">
+    <h2 class="form-section"><span class="fs-ico" aria-hidden="true">{{ icon('calendar', 17) }}</span>{{ _('5. When and who') }}</h2>
+    <div class="row g-3">
+      <div class="col-6 col-md-3">
+        <label class="form-label" for="kaizen_start">{{ _('Kaizen start') }}</label>
+        <input class="form-control form-control-lg{{ invalid(errors, 'kaizen_start') }}" type="date" id="kaizen_start"
+               name="kaizen_start" max="{{ today }}" value="{{ v.get('kaizen_start') or '' }}">
+        {{ field_error(errors, 'kaizen_start') }}
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label" for="kaizen_finish">{{ _('Finished') }}</label>
+        <input class="form-control form-control-lg{{ invalid(errors, 'kaizen_finish') }}" type="date" id="kaizen_finish"
+               name="kaizen_finish" max="{{ today }}" value="{{ v.get('kaizen_finish') or '' }}">
+        {{ field_error(errors, 'kaizen_finish') }}
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label req" for="impl_date">{{ _('Implementation Date') }}</label>
+        <input class="form-control form-control-lg{{ invalid(errors, 'impl_date') }}" type="date" id="impl_date" name="impl_date"
+               max="{{ today }}" value="{{ v.get('impl_date') or '' }}">
+        {{ field_error(errors, 'impl_date') }}
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label" for="monthShow">{{ _('Month (auto)') }}</label>
+        <input class="form-control form-control-lg" id="monthShow" readonly tabindex="-1">
+      </div>
+      <div class="col-md-6">
+        <label class="form-label{{ req_mark('implemented_by') }}" for="implemented_by">{{ _('Implemented By') }}</label>
+        <input class="form-control form-control-lg{{ invalid(errors, 'implemented_by') }}" id="implemented_by" name="implemented_by"
+               list="workerList" maxlength="80" autocomplete="off" value="{{ v.get('implemented_by') or '' }}"
+               placeholder="{{ _('Name of the employee who did the kaizen') }}">
+        <div class="form-text">{{ _('Write the worker\'s name. You fill the kaizen for them; your name is saved as the person who entered it.') }}</div>
+        {{ field_error(errors, 'implemented_by') }}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label" for="team_members">{{ _('Team members (optional)') }}</label>
+        <input class="form-control form-control-lg" id="team_members" name="team_members" list="workerList" maxlength="500"
+               placeholder="{{ _('Names, separated by commas') }}" value="{{ v.get('team_members') or '' }}">
+        <datalist id="workerList">{% for n in worker_names %}<option value="{{ n }}">{% endfor %}</datalist>
+      </div>
+    </div>
+  </div></div>
+
+  <!-- ============ 6. Sustenance ============ -->
+  <div class="card mb-3"><div class="card-body">
+    <h2 class="form-section"><span class="fs-ico" aria-hidden="true">{{ icon('repeat', 17) }}</span>{{ _('6. Kaizen sustenance') }}</h2>
+    <p class="small text-muted">{{ _('How will you make sure the improvement stays in place?') }}</p>
+    <div class="row g-3">
+      <div class="col-md-5">{{ textarea('sustain_what', _('What to do'), 3, _('e.g. Check the system is available and working')) }}</div>
+      <div class="col-md-5">{{ textarea('sustain_how', _('How to do'), 3, _('e.g. Add to the preventive maintenance checklist')) }}</div>
+      {{ line('sustain_frequency', _('Frequency'), _('e.g. Monthly'), 200, 'col-md-2', voice=true) }}
+    </div>
+  </div></div>
+
+  <!-- ============ 7. Horizontal deployment, MP and cost ============ -->
+  <div class="card mb-3"><div class="card-body">
+    <h2 class="form-section"><span class="fs-ico" aria-hidden="true">{{ icon('layers', 17) }}</span>{{ _('7. Horizontal deployment, MP and cost') }}</h2>
+    <div class="row g-3">
+      <div class="col-6 col-md-3">
+        <label class="form-label" for="hd_applicable">{{ _('HD Applicability (Nos.)') }}</label>
+        <input class="form-control form-control-lg{{ invalid(errors, 'hd_applicable') }}" type="number" min="0" step="1"
+               inputmode="numeric" id="hd_applicable" name="hd_applicable" value="{{ val('hd_applicable') }}">
+        {{ field_error(errors, 'hd_applicable') }}
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label" for="hd_implemented">{{ _('HD Implemented (Nos.)') }}</label>
+        <input class="form-control form-control-lg{{ invalid(errors, 'hd_implemented') }}" type="number" min="0" step="1"
+               inputmode="numeric" id="hd_implemented" name="hd_implemented" value="{{ val('hd_implemented') }}">
+        {{ field_error(errors, 'hd_implemented') }}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label d-block">{{ _('MP Worthy') }}</label>
+        <div class="btn-group" role="group" aria-label="{{ _('MP Worthy') }}">
+          <input type="radio" class="btn-check" name="mp_worthy" id="mpNo" value="No" {{ 'checked' if v.get('mp_worthy') != 'Yes' }}>
+          <label class="btn btn-outline-secondary btn-lg" for="mpNo">{{ _('No') }}</label>
+          <input type="radio" class="btn-check" name="mp_worthy" id="mpYes" value="Yes" {{ 'checked' if v.get('mp_worthy') == 'Yes' }}>
+          <label class="btn btn-outline-success btn-lg" for="mpYes">{{ _('Yes') }}</label>
+        </div>
+      </div>
+      <div class="col-6 col-md-3 mp-only">
+        <label class="form-label" for="mp_date">{{ _('MP Date') }}</label>
+        <input class="form-control form-control-lg{{ invalid(errors, 'mp_date') }}" type="date" id="mp_date" name="mp_date"
+               value="{{ v.get('mp_date') or '' }}">
+        {{ field_error(errors, 'mp_date') }}
+      </div>
+      <div class="col-6 col-md-3 mp-only">
+        <label class="form-label" for="mp_forwarded">{{ _('MP Forwarded to DM') }}</label>
+        <select class="form-select form-select-lg" id="mp_forwarded" name="mp_forwarded">
+          <option value="No" {{ 'selected' if v.get('mp_forwarded') != 'Yes' }}>{{ _('No') }}</option>
+          <option value="Yes" {{ 'selected' if v.get('mp_forwarded') == 'Yes' }}>{{ _('Yes') }}</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Scope & plan for horizontal deployment -->
+    <h3 class="h6 fw-bold mt-4 mb-2">{{ _('Scope & plan for horizontal deployment') }}</h3>
+    <div class="table-responsive">
+    <table class="table table-sm align-middle hd-table mb-1" id="hdTable">
+      <thead><tr>
+        <th style="min-width:14rem">{{ _('Equipment') }}</th><th style="min-width:8rem">{{ _('Target date') }}</th>
+        <th style="min-width:9rem">{{ _('Responsibility') }}</th><th style="min-width:9rem">{{ _('Status') }}</th><th></th>
+      </tr></thead>
+      <tbody>
+      {% set rows = v.get('hd_rows') or [] %}
+      {% for i in range(max_hd_rows) %}
+      {% set r = rows[i] if i < rows|length else none %}
+      <tr class="hd-row {{ 'd-none' if not r and i >= [rows|length, 1]|max }}" data-row="{{ i }}">
+        <td><input class="form-control form-control-sm" name="hd_equipment_{{ i }}" maxlength="150"
+                   placeholder="{{ _('e.g. LPDC-1 to 8') }}" value="{{ r.equipment if r else '' }}"></td>
+        <td><input class="form-control form-control-sm" name="hd_target_{{ i }}" maxlength="60"
+                   placeholder="{{ _('e.g. Oct 2026') }}" value="{{ r.target_date if r else '' }}"></td>
+        <td><input class="form-control form-control-sm" name="hd_resp_{{ i }}" maxlength="80"
+                   placeholder="{{ _('e.g. Maintenance') }}" value="{{ r.responsibility if r else '' }}"></td>
+        <td><select class="form-select form-select-sm" name="hd_status_{{ i }}">
+              <option value="">–</option>
+              {% for sname in hd_status_choices %}
+              <option value="{{ sname }}" {{ 'selected' if r and r.status == sname }}>{{ _(sname) }}</option>
+              {% endfor %}
+            </select></td>
+        <td class="text-end"><button type="button" class="btn-icon js-hd-clear" aria-label="{{ _('Clear this row') }}" title="{{ _('Clear this row') }}">{{ icon('x', 16) }}</button></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="addHd">{{ icon('plus', 15) }} {{ _('Add row') }}</button>
+
+    <!-- Cost -->
+    <h3 class="h6 fw-bold mt-4 mb-2">{{ _('Cost incurred for making the kaizen') }}</h3>
+    <div class="row g-3">
+      <div class="col-6 col-md-3">
+        <label class="form-label" for="material_cost">{{ _('Material cost (₹)') }}</label>
+        <input class="form-control form-control-lg{{ invalid(errors, 'material_cost') }}" type="number" min="0" step="any"
+               inputmode="decimal" id="material_cost" name="material_cost" value="{{ val('material_cost') }}">
+        {{ field_error(errors, 'material_cost') }}
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label" for="labour_cost">{{ _('Labour cost (₹)') }}</label>
+        <input class="form-control form-control-lg{{ invalid(errors, 'labour_cost') }}" type="number" min="0" step="any"
+               inputmode="decimal" id="labour_cost" name="labour_cost" value="{{ val('labour_cost') }}">
+        {{ field_error(errors, 'labour_cost') }}
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label" for="cost_incurred">{{ _('Total cost (₹)') }}</label>
+        <input class="form-control form-control-lg{{ invalid(errors, 'cost_incurred') }}" type="number" min="0" step="any"
+               inputmode="decimal" id="cost_incurred" name="cost_incurred" value="{{ val('cost_incurred') }}">
+        <div class="form-text">{{ _('Adds up by itself from material + labour.') }}</div>
+        {{ field_error(errors, 'cost_incurred') }}
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label" for="cost_saved">{{ _('Cost Saved per Year (₹)') }}</label>
+        <input class="form-control form-control-lg{{ invalid(errors, 'cost_saved') }}" type="number" min="0" step="any"
+               inputmode="decimal" id="cost_saved" name="cost_saved" value="{{ val('cost_saved') }}">
+        {{ field_error(errors, 'cost_saved') }}
+      </div>
+    </div>
+  </div></div>
+
+  <!-- ============ 8. Registration (coordinator) ============ -->
+  {% if user_is_approver %}
+  <div class="card mb-3"><div class="card-body">
+    <h2 class="form-section"><span class="fs-ico" aria-hidden="true">{{ icon('clipboard', 17) }}</span>{{ _('8. Registration') }}</h2>
+    <div class="row g-3">
+      {{ line('reg_no', _('Reg. no.'), '', 60, 'col-6 col-md-3') }}
+      <div class="col-6 col-md-3">
+        <label class="form-label" for="reg_date">{{ _('Reg. date') }}</label>
+        <input class="form-control{{ invalid(errors, 'reg_date') }}" type="date" id="reg_date" name="reg_date"
+               max="{{ today }}" value="{{ v.get('reg_date') or '' }}">
+        {{ field_error(errors, 'reg_date') }}
+      </div>
+      {{ line('registered_by', _('Registered by'), '', 80, 'col-md-4') }}
+    </div>
+  </div></div>
+  {% endif %}
+
+  {% if 'approve' in actions or correction %}
+  <div class="card mb-3 border-success"><div class="card-body">
+    <label class="form-label" for="remarks">{{ _('Coordinator remarks (optional)') }}</label>
+    {% if voice_typing_on() %}<div class="voice-field">{% endif %}
+    <textarea class="form-control" id="remarks" name="remarks" rows="2" maxlength="1000"{{ ' data-voice' if voice_typing_on() }}>{{ v.get('remarks') or '' }}</textarea>
+    {% if voice_typing_on() %}</div>{% endif %}
+  </div></div>
+  {% endif %}
+
+  <!-- Buttons (stay visible at the bottom of the phone screen) -->
+  <div class="form-actions">
+    {% if 'draft' in actions %}<button class="btn btn-outline-secondary btn-lg" name="action" value="draft" formnovalidate>{{ _('Save as Draft') }}</button>{% endif %}
+    {% if 'submit' in actions %}<button class="btn btn-primary btn-lg" name="action" value="submit">
+      {%- if k and k.status == 'Returned' %}{{ _('Resubmit') }}{% elif k and k.status == 'Submitted' %}{{ _('Save changes') }}{% else %}{{ _('Submit') }}{% endif -%}
+    </button>{% endif %}
+    {% if 'submit_add' in actions %}<button class="btn btn-success btn-lg" name="action" value="submit_add">{{ _('Submit & Add Another') }}</button>{% endif %}
+    {% if 'save' in actions %}<button class="btn btn-primary btn-lg" name="action" value="save">{{ _('Save changes') }}</button>{% endif %}
+    {% if 'approve' in actions %}<button class="btn btn-success btn-lg" name="action" value="approve">{{ _('Save & Approve') if final_approver else _('Save & approve (send to Admin)') }}</button>
+    {% elif approve_locked %}<button type="button" class="btn btn-success btn-lg approve-locked" disabled aria-disabled="true"
+            title="{{ _('Approve unlocks after the HOD of {dept} approves this kaizen.', dept=k.cell_name or _('the department')) }}">{{ icon('lock', 16) }} {{ _('Save & Approve') }}</button>{% endif %}
+    <a class="btn btn-link btn-lg" href="{{ url_for('kaizens.view', kid=k.id) if k else url_for('home.index') }}">{{ _('Cancel') }}</a>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>AFPL.initKaizenForm({
+  partsUrl: "{{ url_for('kaizens.part_suggestions') }}",
+  searchUrl: "{{ url_for('kaizens.kaizen_search') }}",
+  maxPhotoBytes: {{ config.MAX_PHOTO_BYTES }},
+  required: {{ required|tojson }}
+});</script>
+{% endblock %}

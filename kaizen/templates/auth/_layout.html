@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{#
+  Shared layout for Login / Forgot password:
+  company picture as the background, form card on the right.
+  On phones the picture becomes a banner at the top and the form sits below it.
+#}
+{% block body_class %}login-page{% endblock %}
+{% block main_class %}login-main{% endblock %}
+{% block head %}
+<link rel="preload" as="image" href="{{ url_for('static', filename='img/login-bg.jpg') }}"
+      media="(min-width: 992px)">
+<style>
+  .login-hero {
+    background-image: url("{{ url_for('static', filename='img/login-bg-small.jpg') }}");
+  }
+  @media (min-width: 992px) {
+    .login-hero { background-image: url("{{ url_for('static', filename='img/login-bg.jpg') }}"); }
+  }
+</style>
+{% endblock %}
+{% block content %}
+<div class="login-hero" role="img"
+     aria-label="{{ company }} {{ app_name }} – {{ _('Small changes. Big improvements.') }}"></div>
+<div class="login-panel">
+  <div class="login-card">
+    {% block auth_card %}{% endblock %}
+  </div>
+  <div class="login-foot">{{ company }} · {{ app_name }}</div>
+</div>
+{% endblock %}

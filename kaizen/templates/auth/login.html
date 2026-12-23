@@ -1,0 +1,118 @@
+{% extends "auth/_layout.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ _('Login') }}{% endblock %}
+{% block auth_card %}
+<div class="login-head">
+  <span class="login-badge" aria-hidden="true">{{ icon('bulb', 22) }}</span>
+  <div>
+    <p class="login-greet" id="loginGreet">{{ _('Welcome back') }}</p>
+    <h1 class="login-title">{{ _('Log in to Kaizen Portal') }}</h1>
+  </div>
+</div>
+<p class="login-sub">{{ _('Log in with your employee code to submit and track kaizens.') }}</p>
+
+<form method="post" autocomplete="on" id="loginForm" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="lang" value="{{ lang }}">
+
+  <div class="mb-3">
+    <label class="form-label" for="emp_code">{{ _('Employee code') }}</label>
+    <div class="field-ico">
+      {{ icon('user', 18, 'fi') }}
+      <input class="form-control form-control-lg" id="emp_code" name="emp_code" required autofocus
+             autocapitalize="off" autocomplete="username" inputmode="text" placeholder="{{ _('e.g. 1023') }}">
+    </div>
+  </div>
+
+  <div class="mb-2">
+    <label class="form-label" for="password">{{ _('Password') }}</label>
+    <div class="field-ico">
+      {{ icon('lock', 18, 'fi') }}
+      <input class="form-control form-control-lg has-eye" id="password" name="password" type="password" required
+             autocomplete="current-password" placeholder="••••••••">
+      <button class="pw-eye" type="button" id="togglePw" aria-label="{{ _('Show password') }}" aria-pressed="false"
+              title="{{ _('Show password') }}">
+        <span class="eye-on">{{ icon('eye', 18) }}</span><span class="eye-off">{{ icon('eye-off', 18) }}</span>
+      </button>
+    </div>
+    <div class="caps-warn" id="capsWarn" role="status" hidden>{{ icon('alert', 14) }} {{ _('Caps Lock is on') }}</div>
+  </div>
+
+  <div class="d-flex justify-content-end mb-3">
+    <a class="login-link small" href="{{ url_for('auth.forgot', lang=lang) }}">{{ _('Forgot password?') }}</a>
+  </div>
+
+  <button class="btn btn-login btn-lg w-100" type="submit" id="loginBtn">
+    <span class="btn-text">{{ _('Log in') }}</span>
+    <span class="btn-arrow" aria-hidden="true">{{ icon('arrow', 18) }}</span>
+    <span class="spinner-border spinner-border-sm btn-spin" aria-hidden="true"></span>
+  </button>
+</form>
+
+<p class="text-center mt-3 mb-0 small text-muted">{{ _('No login? Logins are given by Admin only (Supervisor, HOD or Admin) – please ask Admin.') }}</p>
+
+<!-- Language / भाषा: the whole portal opens in the language chosen here -->
+<div class="lang-foot" title="{{ _('The whole site will open in this language.') }}">
+  <span class="lang-foot-label">{{ icon('globe', 15) }} {{ _('Language / भाषा') }}</span>
+  <div class="lang-pill" role="group" aria-label="{{ _('Language / भाषा') }}">
+    {% for code, native in lang_choices %}
+    <a href="{{ url_for('auth.login', lang=code) }}" lang="{{ LANGUAGES[code].html }}"
+       class="{{ 'active' if code == lang }}" {{ 'aria-current=true' if code == lang }}>{{ native }}</a>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var T = function (s) { return (window.AFPL_T && window.AFPL_T[s]) || s; };
+
+    // Greeting by time of day
+    var h = new Date().getHours(), g = document.getElementById('loginGreet');
+    g.textContent = T(h < 12 ? 'Good morning' : (h < 17 ? 'Good afternoon' : 'Good evening'));
+
+    // Show / hide password (helps on phones)
+    var b = document.getElementById('togglePw'), p = document.getElementById('password');
+    b.addEventListener('click', function () {
+      var show = p.type === 'password';
+      p.type = show ? 'text' : 'password';
+      b.classList.toggle('on', show);
+      b.setAttribute('aria-pressed', show);
+      var lbl = show ? T('Hide password') : T('Show password');
+      b.setAttribute('aria-label', lbl); b.title = lbl;
+      p.focus();
+    });
+
+    // Caps Lock warning – the most common reason for "wrong password"
+    var caps = document.getElementById('capsWarn');
+    var checkCaps = function (e) { if (e.getModifierState) caps.hidden = !e.getModifierState('CapsLock'); };
+    p.addEventListener('keydown', checkCaps); p.addEventListener('keyup', checkCaps);
+    p.addEventListener('blur', function () { caps.hidden = true; });
+
+    // Gentle check before sending, then a spinner so nobody presses twice
+    var f = document.getElementById('loginForm'), btn = document.getElementById('loginBtn');
+    var code = document.getElementById('emp_code');
+    f.addEventListener('submit', function (e) {
+      var bad = null;
+      [code, p].forEach(function (el) {
+        var empty = !el.value.trim();
+        el.classList.toggle('is-invalid', empty);
+        if (empty && !bad) bad = el;
+      });
+      if (bad) {
+        e.preventDefault();
+        f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake');
+        bad.focus();
+        return;
+      }
+      btn.classList.add('loading');
+      btn.querySelector('.btn-text').textContent = T('Logging in…');
+      setTimeout(function () { btn.disabled = true; }, 0);
+    });
+    [code, p].forEach(function (el) {
+      el.addEventListener('input', function () { el.classList.remove('is-invalid'); });
+    });
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="error-page">
+  {% if code %}<div class="err-code">{{ code }}</div>
+  {% else %}<span class="soft-ico amber mb-3" style="width:64px;height:64px">{{ icon('alert', 30) }}</span>{% endif %}
+  <h1 class="h3 fw-bold mt-2">{{ title }}</h1>
+  <p class="text-muted mb-4">{{ message }}</p>
+  <div class="d-flex justify-content-center gap-2 flex-wrap">
+    <a href="javascript:history.back()" class="btn btn-outline-secondary btn-lg">{{ _('Go back') }}</a>
+    <a href="{{ url_for('home.index') }}" class="btn btn-primary btn-lg">{{ icon('home', 18) }} {{ _('Home') }}</a>
+  </div>
+</div>
+{% endblock %}

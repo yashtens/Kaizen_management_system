@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header with context %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ _(title) }}{% endblock %}
+{% block content %}
+{{ page_header(_(title), _('Renaming changes the name on all existing kaizens. Items in use cannot be deleted – deactivate them instead (they disappear from the dropdown but old kaizens keep them).'),
+   crumbs=[(_('Settings'), url_for('settings.index'))], count=items|length) }}
+
+<div class="card table-card">
+  <div class="table-tools">
+    <form method="post" class="d-flex gap-2 flex-grow-1" style="max-width:520px">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="op" value="add">
+      <input class="form-control" name="name" placeholder="{{ _('New name, e.g. Foundry') if kind != 'machines' else _('New part / machine name') }}" required maxlength="80" aria-label="{{ _('New name') }}">
+      {% if kind == 'machines' %}
+      <input class="form-control" name="code" style="max-width:9rem" maxlength="40" placeholder="{{ _('Code') }}" aria-label="{{ _('Equipment code') }}">
+      <select class="form-select" name="cell_id" style="max-width:12rem" aria-label="{{ _('Department') }}">
+        <option value="">{{ _('Any department') }}</option>
+        {% for c in cells %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+      </select>
+      {% endif %}
+      <button class="btn btn-success text-nowrap">{{ icon('plus', 16) }} {{ _('Add') }}</button>
+    </form>
+    <div class="table-search ms-auto">{{ icon('search', 16) }}
+      <input class="form-control" data-table-search="#masterTable" placeholder="{{ _('Find in list…') }}" aria-label="{{ _('Find in list') }}"></div>
+  </div>
+  <div class="table-responsive">
+  <table class="table align-middle mb-0" id="masterTable">
+    <thead><tr><th>{{ _('Name & order') }}</th>{% if kind == 'machines' %}<th>{{ _('Code') }}</th><th>{{ _('Department') }}</th>{% endif %}<th class="text-end">{{ _('Kaizens') }}</th><th>{{ _('Status') }}</th><th class="text-end">{{ _('Actions') }}</th></tr></thead>
+    <tbody>
+    {% for it in items %}
+      <tr class="{{ 'text-muted' if not it.active }}">
+        <td>
+          <form method="post" class="d-flex gap-2 js-rename" id="f{{ it.id }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="op" value="rename"><input type="hidden" name="id" value="{{ it.id }}">
+            <input class="form-control" name="name" value="{{ it.name }}" maxlength="80" aria-label="{{ _('Name') }}">
+            <input class="form-control" style="width:5.5rem" type="number" name="sort_order" value="{{ it.sort_order }}" aria-label="{{ _('Order') }}" title="{{ _('Order in dropdown') }}">
+            {% if kind != 'machines' %}<button class="btn btn-outline-primary btn-save">{{ _('Save') }}</button>{% endif %}
+          </form>
+        </td>
+        {% if kind == 'machines' %}
+        <td><input class="form-control" form="f{{ it.id }}" name="code" value="{{ it.code or '' }}" maxlength="40" style="max-width:9rem" aria-label="{{ _('Code') }}"></td>
+        <td class="d-flex gap-2">
+          <select class="form-select" form="f{{ it.id }}" name="cell_id" style="max-width:12rem" aria-label="{{ _('Department') }}">
+            <option value="">{{ _('Any department') }}</option>
+            {% for c in cells %}<option value="{{ c.id }}" {{ 'selected' if c.id == it.cell_id }}>{{ c.name }}</option>{% endfor %}
+          </select>
+          <button class="btn btn-outline-primary btn-save" form="f{{ it.id }}">{{ _('Save') }}</button>
+        </td>
+        {% endif %}
+        <td class="text-end fw-semibold">{{ it.used }}</td>
+        <td><span class="state-dot {{ '' if it.active else 'off' }}">{{ _('Active') if it.active else _('Inactive') }}</span></td>
+        <td class="text-nowrap text-end">
+          <form method="post" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="op" value="toggle"><input type="hidden" name="id" value="{{ it.id }}">
+            <button class="btn btn-sm btn-outline-secondary">{{ _('Deactivate') if it.active else _('Activate') }}</button>
+          </form>
+          {% if not it.used %}
+          <form method="post" class="d-inline" data-confirm="{{ _('Delete “{name}”? This cannot be undone.', name=it.name) }}" data-confirm-ok="{{ _('Delete') }}" data-confirm-tone="danger">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="op" value="delete"><input type="hidden" name="id" value="{{ it.id }}">
+            <button class="btn btn-sm btn-outline-danger">{{ _('Delete') }}</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+
+{% if kind == 'machines' %}
+<details class="card card-body mt-3">
+  <summary class="fw-semibold">{{ _('Add many names at once') }}</summary>
+  <p class="small text-muted mt-2 mb-2">{{ _('Paste one part or machine name per line. Names already in the list are skipped.') }}</p>
+  <form method="post" class="row g-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="op" value="bulk">
+    <div class="col-md-8"><textarea class="form-control" name="names" rows="6" placeholder="{{ _('One name per line') }}" aria-label="{{ _('Names, one per line') }}"></textarea></div>
+    <div class="col-md-4">
+      <select class="form-select mb-2" name="cell_id" aria-label="{{ _('Department') }}">
+        <option value="">{{ _('Any department') }}</option>
+        {% for c in cells %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+      </select>
+      <button class="btn btn-success w-100">{{ _('Add all') }}</button>
+    </div>
+  </form>
+</details>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+  // Highlight rows with unsaved changes so the Save button is not forgotten
+  document.querySelectorAll('form.js-rename').forEach(function (f) {
+    var row = f.closest('tr');
+    var start = Array.prototype.map.call(f.querySelectorAll('input:not([type=hidden])'), function (i) { return i.value; }).join('|');
+    f.addEventListener('input', function () {
+      var now = Array.prototype.map.call(f.querySelectorAll('input:not([type=hidden])'), function (i) { return i.value; }).join('|');
+      row.classList.toggle('row-dirty', now !== start);
+    });
+  });
+</script>
+{% endblock %}

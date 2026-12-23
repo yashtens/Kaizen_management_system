@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ _('Settings') }}{% endblock %}
+{% from "_macros.html" import page_header with context %}
+{% block content %}
+{{ page_header(_('Settings'), _('Master lists, targets and user accounts for the Kaizen Portal.')) }}
+{% set master_icons = {'cells': 'users', 'pillars': 'chart', 'themes': 'bulb', 'machines': 'machine'} %}
+{% macro tile(href, ico, title, text, badge=0) -%}
+  <div class="col-12 col-md-6 col-xl-4">
+    <a class="quick-link settings-tile flex-row align-items-center gap-3" href="{{ href }}">
+      <span class="ql-ico">{{ icon(ico, 20) }}</span>
+      <span class="flex-grow-1">
+        <b class="d-flex align-items-center gap-2">{{ title }}{% if badge %}<span class="nav-badge ms-0">{{ badge }}</span>{% endif %}</b>
+        <small class="d-block">{{ text }}</small>
+      </span>
+      <span class="text-muted">{{ icon('arrow', 16) }}</span>
+    </a>
+  </div>
+{%- endmacro %}
+
+<div class="section-title mt-2"><h2>{{ _('Master lists') }}</h2></div>
+<div class="row g-3 mb-4">
+  {% for kind, title in kinds.items() %}
+  {{ tile(url_for('settings.masters', kind=kind), master_icons.get(kind, 'list'), _(title), _('Add, rename, re-order or deactivate')) }}
+  {% endfor %}
+  {{ tile(url_for('settings.targets'), 'calendar', _('Monthly targets & FY'), _('Kaizen target per month, default financial year')) }}
+</div>
+
+<div class="section-title"><h2>{{ _('Users & access') }}</h2></div>
+<div class="row g-3">
+  {{ tile(url_for('settings.users'), 'user', _('Logins'), _('Give or remove a login, department, download right, reset password')) }}
+  {{ tile(url_for('settings.users_import'), 'upload', _('Bulk login import'), _('Create many HOD logins from Excel')) }}
+  {% if pending_su %}{{ tile(url_for('settings.signups'), 'check', _('Sign-up requests'), _('Old requests from before sign-up was closed'), pending_su) }}{% endif %}
+  {{ tile(url_for('settings.password_requests'), 'key', _('Password requests'), _('“Forgot password” requests from employees'), pending_pw) }}
+  {{ tile(url_for('settings.language'), 'globe', _('Language / भाषा'), _('Default language of the portal for new logins')) }}
+</div>
+{% if g.user.role == 'admin' %}
+<div class="section-title mt-4"><h2>{{ _('Data') }}</h2></div>
+<div class="row g-3">
+  {{ tile(url_for('imports.index'), 'upload', _('Import kaizens from Excel'), _('Load the kaizen register into the portal')) }}
+</div>
+{% endif %}
+{% endblock %}

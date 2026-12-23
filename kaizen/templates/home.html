@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge, pqcdsm_badges with context %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ _('Home') }}{% endblock %}
+{% block content %}
+{% set first_name = g.user.name.split()[0] if g.user.name else '' %}
+
+<!-- Welcome -->
+<section class="hero mb-4" aria-labelledby="helloTitle">
+  <div class="hero-date">{{ long_date(today) }} · {{ _('FY') }} {{ fy_text }}</div>
+  <h1 id="helloTitle">{{ _('Namaste, {name} 🙏', name=first_name) }}</h1>
+  <p>{{ _('Every small improvement on the shop floor counts. Share your idea, track its approval and see how the plant is doing.') }}</p>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('kaizens.new') }}" class="btn btn-light btn-lg">{{ icon('plus', 20) }} {{ _('Add new kaizen') }}</a>
+    {% if user_is_approver and pending_count %}
+    <a href="{{ url_for('approvals.queue') }}" class="btn btn-ghost btn-lg">{{ icon('check', 20) }} {{ _('Approvals') }}<span class="tab-count">{{ pending_count }}</span></a>
+    {% endif %}
+    <a href="{{ url_for('dashboard.index') }}" class="btn btn-ghost btn-lg">{{ icon('chart', 20) }} {{ _('Open dashboard') }}</a>
+  </div>
+</section>
+
+<!-- Things that need attention -->
+{% set tasks = [] %}
+{% if returned %}{% set _ignore = tasks.append(('tone-red', 'alert', returned, _('Returned for correction'), url_for('kaizens.my', status='Returned'))) %}{% endif %}
+{% if user_is_approver and pending_count %}{% set _ignore = tasks.append(('tone-amber', 'check', pending_count, _('Waiting for your approval'), url_for('approvals.queue'))) %}{% endif %}
+{% if drafts %}{% set _ignore = tasks.append(('tone-grey', 'file', drafts, _('Drafts not yet submitted'), url_for('kaizens.my', status='Draft'))) %}{% endif %}
+{% if submitted %}{% set _ignore = tasks.append(('tone-green', 'clock', submitted, _('Submitted, awaiting approval'), url_for('kaizens.my', status='Submitted'))) %}{% endif %}
+{% if tasks %}
+<section aria-labelledby="tasksTitle">
+<div class="section-title"><h2 id="tasksTitle">{{ _('Needs your attention') }}</h2></div>
+<div class="row g-3 mb-4">
+  {% for tone, ico, n, label, href in tasks %}
+  <div class="col-12 col-sm-6 col-xl-3">
+    <a class="task-tile {{ tone }}" href="{{ href }}">
+      <span class="tt-ico">{{ icon(ico, 20) }}</span>
+      <span><b data-count="{{ n }}">{{ n }}</b><small>{{ label }}</small></span>
+      <span class="tt-go">{{ icon('arrow', 18) }}</span>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+</section>
+{% endif %}
+
+{% if plant %}
+<!-- Plant numbers (Admin): the whole register till now -->
+<section aria-labelledby="numbersTitle">
+<div class="section-title"><h2 id="numbersTitle">{{ _('Plant numbers – till now') }}</h2><a href="{{ url_for('register.index') }}">{{ _('View register') }} {{ icon('arrow', 14) }}</a></div>
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3"><div class="card metric h-100">
+    <div class="m-top"><span class="m-label">{{ _('Kaizens in the register') }}</span><span class="m-ico">{{ icon('bulb', 19) }}</span></div>
+    <div class="m-val" data-count="{{ plant.approved }}">{{ plant.approved }}</div>
+    <div class="m-sub">{{ _('FY') }} {{ fy_text }}: <b>{{ plant.approved_fy }}</b></div>
+    <a class="stretched-link" href="{{ url_for('register.index') }}" aria-label="{{ _('Kaizens in the register') }}"></a>
+  </div></div>
+  <div class="col-6 col-xl-3"><div class="card metric h-100">
+    <div class="m-top"><span class="m-label">{{ _('Waiting for approval') }}</span><span class="m-ico amber">{{ icon('clock', 19) }}</span></div>
+    <div class="m-val" data-count="{{ plant.waiting }}">{{ plant.waiting }}</div>
+    <div class="m-sub">{{ _('Returned for correction') }}: <b>{{ plant.returned }}</b></div>
+    <a class="stretched-link" href="{{ url_for('register.index', status='Submitted') }}" aria-label="{{ _('Waiting for approval') }}"></a>
+  </div></div>
+  <div class="col-6 col-xl-3"><div class="card metric h-100">
+    <div class="m-top"><span class="m-label">{{ _('HD implemented') }}</span><span class="m-ico green">{{ icon('check', 19) }}</span></div>
+    <div class="m-val" data-count="{{ plant.hd }}">{{ plant.hd }}</div>
+    {% if plant.hd_rate is not none %}
+    <div class="m-bar" aria-hidden="true"><span style="width: {{ [plant.hd_rate, 100]|min }}%"></span></div>
+    <div class="m-sub">{{ _('{p}% of {n} applicable', p=plant.hd_rate, n=plant.hd_app) }}</div>
+    {% endif %}
+    <div class="m-sub">{{ _('FY') }} {{ fy_text }}: <b>{{ plant.hd_fy }}</b></div>
+  </div></div>
+  <div class="col-6 col-xl-3"><div class="card metric h-100">
+    <div class="m-top"><span class="m-label">{{ _('Cost saved / yr') }}</span><span class="m-ico">{{ icon('rupee', 19) }}</span></div>
+    <div class="m-val" title="₹ {{ plant.saved|inr }}">₹ {{ plant.saved|inr or '0' }}</div>
+    <div class="m-sub">{{ _('FY') }} {{ fy_text }}: <b>₹ {{ plant.saved_fy|inr or '0' }}</b></div>
+  </div></div>
+</div>
+</section>
+{% else %}
+<!-- My numbers -->
+<section aria-labelledby="numbersTitle">
+<div class="section-title"><h2 id="numbersTitle">{{ _('My numbers') }}</h2><a href="{{ url_for('kaizens.my') }}">{{ _('My kaizens') }} {{ icon('arrow', 14) }}</a></div>
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3"><div class="card metric h-100">
+    <div class="m-top"><span class="m-label">{{ _('My kaizens') }} – {{ month_key|month }}</span><span class="m-ico">{{ icon('bulb', 19) }}</span></div>
+    <div class="m-val" data-count="{{ my_month }}">{{ my_month }}</div>
+  </div></div>
+  <div class="col-6 col-xl-3"><div class="card metric h-100">
+    <div class="m-top"><span class="m-label">{{ _('My approved') }} – {{ _('FY') }} {{ fy_text }}</span><span class="m-ico green">{{ icon('check', 19) }}</span></div>
+    <div class="m-val" data-count="{{ my_fy_approved }}">{{ my_fy_approved }}</div>
+  </div></div>
+  <div class="col-6 col-xl-3"><div class="card metric h-100">
+    <div class="m-top"><span class="m-label">{{ g.user.cell_name or _('My department') }} – {{ month_key|month }}</span><span class="m-ico navy">{{ icon('users', 19) }}</span></div>
+    <div class="m-val" {% if g.user.cell_id %}data-count="{{ dept_month }}"{% endif %}>{{ dept_month if g.user.cell_id else '–' }}</div>
+  </div></div>
+  <div class="col-6 col-xl-3"><div class="card metric h-100">
+    <div class="m-top"><span class="m-label">{{ _('My cost saved / yr') }} – {{ _('FY') }} {{ fy_text }}</span><span class="m-ico">{{ icon('rupee', 19) }}</span></div>
+    <div class="m-val" title="₹ {{ my_saved|inr }}">₹ {{ my_saved|inr or '0' }}</div>
+  </div></div>
+</div>
+</section>
+{% endif %}
+
+<div class="row g-4">
+  <!-- Main column: trend, recent submissions, latest approved -->
+  <div class="col-12 col-xl-8 d-flex flex-column gap-4 min-w-0">
+    {% set trend_total = trend|sum(attribute='n') %}
+    <section class="card" aria-labelledby="trendTitle">
+      <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+          <div class="min-w-0">
+            <h2 class="chart-title" id="trendTitle">{{ _('Approved kaizens per month') }}</h2>
+            <div class="chart-sub">{{ _('FY') }} {{ fy_text }} · {{ g.user.cell_name if dept_only else _('Whole plant') }} · <b class="text-body">{{ trend_total }}</b> {{ _('approved') }}</div>
+          </div>
+          {% if trend_total %}
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-table-toggle aria-controls="trendData" aria-expanded="false">{{ _('View data') }}</button>
+          {% endif %}
+        </div>
+        {% if trend_total %}
+        {% set cell_arg = g.user.cell_id if dept_only else None %}
+        <div class="mini-chart mt-3"><canvas id="trendChart" role="img"
+             aria-label="{{ _('Approved kaizens per month') }} – {{ _('FY') }} {{ fy_text }}"></canvas></div>
+        <div class="chart-hint d-print-none">{{ _('Click a bar to open that month in the Register.') }}</div>
+        <div id="trendData" class="table-responsive mt-2" hidden>
+          <table class="table table-sm chart-data mb-0">
+            <thead><tr><th scope="col">{{ _('Month') }}</th><th scope="col" class="text-end">{{ _('Approved kaizens') }}</th></tr></thead>
+            <tbody>
+            {% for t in trend %}
+              <tr><td><a href="{{ url_for('register.index', month=t.mk, cell=cell_arg) }}">{{ t.label }}</a></td><td class="text-end">{{ t.n }}</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <script type="application/json" id="trendJson">{{ {
+          'labels': trend|map(attribute='short')|list,
+          'titles': trend|map(attribute='label')|list,
+          'values': trend|map(attribute='n')|list,
+          'months': trend|map(attribute='mk')|list,
+          'url': url_for('register.index', cell=cell_arg),
+          'name': _('Approved kaizens')}|tojson }}</script>
+        {% else %}
+        <div class="empty-state"><span class="es-ico">{{ icon('chart', 26) }}</span>
+          <div class="fw-semibold text-body">{{ _('No approved kaizens in this FY yet.') }}</div></div>
+        {% endif %}
+      </div>
+    </section>
+
+    <section aria-labelledby="recentTitle">
+      <div class="section-title"><h2 id="recentTitle">{{ _('Recent submissions') }}</h2>
+        <a href="{{ url_for('register.index', status='all') }}">{{ _('View register') }} {{ icon('arrow', 14) }}</a></div>
+      <div class="card table-card">
+        {% if recent %}
+        <div class="table-responsive">
+          <table class="table table-hover align-middle recent-table mb-0">
+            <thead><tr>
+              <th scope="col">{{ _('Kaizen No.') }}</th><th scope="col">{{ _('Submitted on') }}</th>
+              <th scope="col">{{ _('Department') }}</th><th scope="col">{{ _('Part / Machine') }}</th><th scope="col">{{ _('Status') }}</th>
+            </tr></thead>
+            <tbody>
+            {% for k in recent %}
+              <tr data-href="{{ url_for('kaizens.view', kid=k.id) }}">
+                <td class="rt-no"><a href="{{ url_for('kaizens.view', kid=k.id) }}">{{ k.kaizen_no or '–' }}</a></td>
+                <td class="text-nowrap">{{ ((k.submitted_at or k.created_at or '')[:10])|d }}</td>
+                <td>{{ k.cell_name or '' }}</td>
+                <td><div class="rt-part" title="{{ k.part_machine or '' }}">{{ k.part_machine or '' }}</div></td>
+                <td>{{ status_badge(k.status, k) }}</td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="empty-state"><span class="es-ico">{{ icon('inbox', 26) }}</span>
+          <div class="fw-semibold text-body">{{ _('No submissions yet.') }}</div>
+          <div class="small">{{ _('Be the first – tap “Add new kaizen”.') }}</div></div>
+        {% endif %}
+      </div>
+    </section>
+
+    {% if not plant %}
+    <!-- Latest approved kaizens in the plant (ideas to copy) -->
+    <section aria-labelledby="latestTitle">
+      <div class="section-title"><h2 id="latestTitle">{{ _('Latest approved kaizens in the plant') }}</h2><a href="{{ url_for('register.index') }}">{{ _('View register') }} {{ icon('arrow', 14) }}</a></div>
+      <div class="card overflow-hidden">
+        {% for k in latest %}
+        <a href="{{ url_for('kaizens.view', kid=k.id) }}" class="feed-item">
+          {% set who = (k.implemented_by or '?').split() %}
+          <span class="avatar sm {{ 'warm' if loop.index is even }}" aria-hidden="true">{{ (who|map('first')|list)[:2]|join|upper }}</span>
+          <span class="flex-grow-1 min-w-0">
+            <span class="d-flex justify-content-between gap-2">
+              <span class="fi-title text-truncate">{{ k.kaizen_no }} <span class="fw-normal text-muted">· {{ k.part_machine }}</span></span>
+              <span class="fi-meta text-nowrap">{{ k.impl_date|d }}</span>
+            </span>
+            <span class="fi-idea d-block text-truncate">{{ k.idea }}</span>
+            <span class="fi-meta">{{ k.implemented_by }}{% if k.cell_name %} · {{ k.cell_name }}{% endif %} {{ pqcdsm_badges(k.pqcdsm) }}</span>
+          </span>
+        </a>
+        {% else %}
+        <div class="empty-state"><span class="es-ico">{{ icon('bulb', 26) }}</span><div class="fw-semibold text-body">{{ _('No approved kaizens yet') }}</div>
+          <div class="small">{{ _('Be the first – tap “Add new kaizen”.') }}</div></div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+  </div>
+
+  <!-- Side column: leaderboard + quick links -->
+  <div class="col-12 col-xl-4 d-flex flex-column gap-4 min-w-0">
+    <section aria-labelledby="topTitle">
+      <div class="section-title"><h2 id="topTitle">{{ _('Top departments') }} – {{ month_key|month }}</h2></div>
+      <div class="card card-body">
+        {% set top = top_depts[0].n if top_depts else 0 %}
+        {% for d in top_depts %}
+        <div class="leader">
+          <span class="rank">{{ loop.index }}</span>
+          <span class="lb-name" title="{{ d.name }}">{{ d.name }}</span>
+          <span class="lb-bar" aria-hidden="true"><span style="width: {{ (d.n * 100 / top)|round|int }}%"></span></span>
+          <span class="lb-n">{{ d.n }}</span>
+        </div>
+        {% else %}
+        <div class="text-muted small py-2">{{ _('No approved kaizens this month yet.') }}</div>
+        {% endfor %}
+        <div class="small text-muted mt-2">{{ _('Plant total this month:') }} <b class="text-body" data-count="{{ plant_month }}">{{ plant_month }}</b> {{ _('approved') }}</div>
+      </div>
+    </section>
+
+    <section aria-labelledby="quickTitle">
+      <div class="section-title"><h2 id="quickTitle">{{ _('Quick links') }}</h2></div>
+      <div class="row g-2">
+        <div class="col-6"><a class="quick-link" href="{{ url_for('kaizens.my') }}"><span class="ql-ico">{{ icon('list', 19) }}</span><b>{{ _('My Kaizens') }}</b><small>{{ _('Drafts, status, corrections') }}</small></a></div>
+        <div class="col-6"><a class="quick-link" href="{{ url_for('register.index') }}"><span class="ql-ico">{{ icon('table', 19) }}</span><b>{{ _('Register') }}</b><small>{{ _('Search all kaizens') }}</small></a></div>
+        <div class="col-6"><a class="quick-link" href="{{ url_for('dashboard.index') }}"><span class="ql-ico">{{ icon('chart', 19) }}</span><b>{{ _('Dashboard') }}</b><small>{{ _('Live charts & KPIs') }}</small></a></div>
+        {% if user_can_download %}
+        <div class="col-6"><a class="quick-link" href="{{ url_for('reports.index') }}"><span class="ql-ico">{{ icon('download', 19) }}</span><b>{{ _('Reports') }}</b><small>{{ _('Excel & PDF downloads') }}</small></a></div>
+        {% else %}
+        <div class="col-6"><a class="quick-link" href="{{ url_for('auth.change_password') }}"><span class="ql-ico">{{ icon('key', 19) }}</span><b>{{ _('Password') }}</b><small>{{ _('Change your password') }}</small></a></div>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if trend|sum(attribute='n') %}
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+<script>
+  // Approved kaizens per month: bars open that month in the Register.
+  (function () {
+    var data = JSON.parse(document.getElementById('trendJson').textContent);
+    AFPL.monthBars(document.getElementById('trendChart'), data);
+  })();
+</script>
+{% endif %}
+{% endblock %}

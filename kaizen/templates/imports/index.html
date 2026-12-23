@@ -1,0 +1,287 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% from "_macros.html" import page_header with context %}
+{% block title %}{{ _('Import Excel') }}{% endblock %}
+{% block content %}
+{{ page_header(_('Import kaizens from Excel'),
+   _('Load the kaizens of {dept} from Excel. The file is checked first; nothing is saved until you confirm. Imported kaizens go to the HOD for approval, then to Admin.', dept=g.user.cell_name or _('your department')) if sup
+   else _('Load the kaizen register (Excel) into the portal. The file is checked first; nothing is saved until you confirm.')) }}
+
+{% set step = 3 if done else (2 if result else 1) %}
+<ol class="imp-steps" aria-label="{{ _('Steps') }}">
+  {% for n, label in [(1, _('Upload file')), (2, _('Check & confirm')), (3, _('Imported'))] %}
+  <li class="{{ 'done' if n < step }}{{ ' now' if n == step }}"><span class="imp-step-no">{% if n < step %}{{ icon('check', 14) }}{% else %}{{ n }}{% endif %}</span>{{ label }}</li>
+  {% endfor %}
+</ol>
+
+{% if not sup %}
+<div class="imp-now small text-muted mb-3">
+  {{ icon('table', 15) }} {{ _('Kaizens in the portal now:') }} <b class="text-body">{{ total_now }}</b>
+  · {{ _('of these, imported from Excel:') }} <b class="text-body">{{ imported_now }}</b>
+</div>
+{% endif %}
+
+{% if not result %}
+{# ============================ Step 1: upload ============================ #}
+<div class="row g-3">
+  <div class="col-lg-7">
+    <form method="post" action="{{ url_for('imports.check') }}" enctype="multipart/form-data" class="card card-body" id="impForm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="imp-drop" id="impDrop" for="impFile">
+        <input type="file" id="impFile" name="file" accept=".xlsx,.xlsm,.xls" required class="visually-hidden">
+        <span class="imp-drop-ico">{{ icon('upload', 28) }}</span>
+        <span class="imp-drop-main" id="impDropText">{{ _('Drop the Excel file here, or click to choose') }}</span>
+        <span class="imp-drop-sub">{{ _('Kaizen register · .xlsx or .xls · up to {n} MB', n=config.MAX_CONTENT_LENGTH // 1048576) }}</span>
+      </label>
+
+      {% if sup %}
+      <input type="hidden" name="mode" value="add">
+      <div class="alert alert-info small mt-3 mb-0" role="note">{{ icon('info', 15) }}
+        {{ _('Only rows of {dept} are taken; rows of other departments are skipped and listed in the check. Rows already in the portal are skipped too.', dept=g.user.cell_name or _('your department')) }}</div>
+      {% else %}
+      <fieldset class="mt-3">
+        <legend class="form-label fw-semibold mb-2">{{ _('What should happen to kaizens already in the portal?') }}</legend>
+        <div class="imp-modes">
+          <label class="imp-mode">
+            <input class="form-check-input" type="radio" name="mode" value="add" checked>
+            <span><b>{{ _('Add only new kaizens') }} <span class="badge text-bg-success-subtle text-success-emphasis ms-1">{{ _('Recommended') }}</span></b>
+              <small>{{ _('Rows already in the portal (same date, department, part and idea) are skipped. Safe to upload an updated register again.') }}</small></span>
+          </label>
+          <label class="imp-mode">
+            <input class="form-check-input" type="radio" name="mode" value="replace">
+            <span><b>{{ _('Replace the earlier Excel import') }}</b>
+              <small>{{ _('Kaizens imported from Excel before ({n}) are deleted and loaded again from this file. Kaizens entered in the portal are not touched.', n=imported_now) }}</small></span>
+          </label>
+        </div>
+      </fieldset>
+      {% endif %}
+
+      <details class="mt-3 imp-adv">
+        <summary class="small">{{ _('Advanced: sheet name and heading row') }}</summary>
+        <div class="row g-2 mt-1">
+          <div class="col-sm-7">
+            <label class="form-label small" for="impSheet">{{ _('Sheet name') }}</label>
+            <input class="form-control form-control-sm" id="impSheet" name="sheet" maxlength="60" placeholder="{{ default_sheet }}">
+          </div>
+          <div class="col-sm-5">
+            <label class="form-label small" for="impHead">{{ _('Heading row') }}</label>
+            <input class="form-control form-control-sm" id="impHead" name="header_row" type="number" min="1" max="50" placeholder="{{ _('Automatic') }}">
+          </div>
+        </div>
+        <p class="small text-muted mb-0 mt-1">{{ _('Leave blank: the sheet with a “Kaizen Idea” column and its heading row are found automatically.') }}</p>
+      </details>
+
+      <div class="d-flex flex-wrap gap-2 align-items-center mt-3">
+        <button class="btn btn-primary btn-lg" id="impBtn">
+          <span class="btn-label">{{ icon('search', 18) }} {{ _('Check file') }}</span>
+          <span class="btn-busy d-none"><span class="spinner-border spinner-border-sm me-1"></span>{{ _('Checking…') }}</span>
+        </button>
+        <span class="small text-muted">{{ icon('lock', 14) }} {{ _('Nothing is saved in this step.') }}</span>
+      </div>
+    </form>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card card-body small h-100">
+      <div class="d-flex gap-2 align-items-center mb-2"><span class="soft-ico green">{{ icon('table', 20) }}</span><h2 class="h6 fw-bold mb-0">{{ _('How the file should look') }}</h2></div>
+      <p class="mb-2">{{ _('Use the same kaizen register sheet the plant already keeps. Headings normally in row 3, one kaizen per row.') }}</p>
+      <ul class="imp-help mb-3">
+        <li>{{ _('Columns needed: Cell Name, Kaizen Idea, Kaizen Implementation date. All other columns are taken when present.') }}</li>
+        {% if sup %}
+        <li>{{ _('Every row becomes a kaizen “Waiting for HOD” with its own KZ number; the HOD and then Admin approve it as usual.') }}</li>
+        <li>{{ _('Departments and pillars are never added from the file; a pillar that is not in the list is left blank.') }}</li>
+        {% else %}
+        <li>{{ _('Every row becomes an Approved kaizen with its own KZ number; the old Sr. No. is kept.') }}</li>
+        <li>{{ _('“Implemented By” is linked to the employee login when the name or employee code matches.') }}</li>
+        <li>{{ _('New departments and part / machine names are added to the lists automatically.') }}</li>
+        {% endif %}
+        <li>{{ _('The Register export of this portal can be imported back as it is.') }}</li>
+      </ul>
+      <a class="btn btn-sm btn-outline-success align-self-start" href="{{ url_for('imports.template') }}">{{ icon('download', 15) }} {{ _('Download blank register template') }}</a>
+    </div>
+  </div>
+</div>
+
+{% else %}
+{# ===================== Step 2 (check) / Step 3 (done) ===================== #}
+<div class="card card-body mb-3">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <span class="soft-ico {{ 'green' if done else 'navy' }}">{{ icon('check' if done else 'file', 20) }}</span>
+    <div class="me-auto" style="min-width:0">
+      <div class="fw-bold text-truncate">{{ meta.name }}</div>
+      <div class="small text-muted">{{ _('Sheet') }}: {{ result.sheet }} · {{ _('Heading row') }}: {{ result.header_row }}
+        · {{ _('Add only new kaizens') if meta.mode == 'add' else _('Replace the earlier Excel import') }}</div>
+    </div>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('imports.report', token=token) }}">{{ icon('download', 15) }} {{ _('Download report') if done else _('Download check report') }}</a>
+  </div>
+
+  {% for msg, params in result.notes %}<div class="alert alert-info py-2 small">{{ tr(msg, **params) }}</div>{% endfor %}
+
+  <div class="row g-2 imp-stats">
+    <div class="col-6 col-md-3"><div class="imp-stat green"><b>{{ result.imported }}</b><span>{{ _('Imported') if done else _('Will be imported') }}</span></div></div>
+    {% if meta.mode == 'add' %}
+    <div class="col-6 col-md-3"><div class="imp-stat blue"><b>{{ result.duplicates }}</b><span>{{ _('Already in the portal (skipped)') }}</span></div></div>
+    {% else %}
+    <div class="col-6 col-md-3"><div class="imp-stat blue"><b>{{ result.deleted }}</b><span>{{ _('Earlier imported rows deleted') if done else _('Earlier imported rows to be replaced') }}</span></div></div>
+    {% endif %}
+    <div class="col-6 col-md-3"><div class="imp-stat red"><b>{{ result.skipped }}</b><span>{{ _('Rows skipped (errors)') }}</span></div></div>
+    <div class="col-6 col-md-3"><div class="imp-stat amber"><b>{{ result.counts.WARNING }}</b><span>{{ _('Warnings to check') }}</span></div></div>
+  </div>
+
+  {% if result.by_fy %}
+  <div class="small mt-3"><span class="text-muted me-1">{{ _('By financial year:') }}</span>
+    {% for fy, n in result.by_fy.items() %}<span class="badge rounded-pill text-bg-light border me-1">{{ fy|fylabel }} · {{ n }}</span>{% endfor %}</div>
+  {% endif %}
+  {% if result.new_cells or result.new_pillars or result.new_machines %}
+  <div class="small mt-2"><span class="text-muted">{{ _('Added to the lists:') }}</span>
+    {% if result.new_cells %}{{ _('Cells / Departments') }}: <b>{{ result.new_cells|join(', ') }}</b>.{% endif %}
+    {% if result.new_pillars %}{{ _('Pillars') }}: <b>{{ result.new_pillars|join(', ') }}</b>.{% endif %}
+    {% if result.new_machines %}{{ _('Parts / Machines') }}: <b>{{ result.new_machines }}</b>.{% endif %}
+  </div>
+  {% endif %}
+  <details class="small mt-2">
+    <summary class="text-muted">{{ _('Columns read from the file') }} ({{ result.columns|length }})</summary>
+    <div class="mt-2">{% for f, h in result.columns %}<span class="badge text-bg-primary-subtle text-primary-emphasis me-1 mb-1 fw-normal">{{ h }}</span>{% endfor %}</div>
+    {% if result.unmapped %}<div class="mt-1"><span class="text-muted">{{ _('Columns not used:') }}</span>
+      {% for h in result.unmapped %}<span class="badge text-bg-light border me-1 mb-1 fw-normal">{{ h }}</span>{% endfor %}</div>{% endif %}
+  </details>
+
+  {% if not done %}
+  <hr>
+  {% if meta.mode == 'replace' and result.deleted %}
+  <div class="alert alert-warning small py-2">{{ icon('alert', 16) }}
+    {{ _('{n} kaizens imported from Excel earlier will be deleted and loaded again from this file. Any change made to them in the portal will be lost.', n=result.deleted) }}</div>
+  {% endif %}
+  <div class="d-flex flex-wrap gap-2 align-items-center">
+    {% if result.imported %}
+    <form method="post" action="{{ url_for('imports.confirm') }}" id="impConfirm"
+          {% if meta.mode == 'replace' and result.deleted %}data-confirm="{{ _('Delete {n} earlier imported kaizens and import this file?', n=result.deleted) }}"{% endif %}>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="token" value="{{ token }}">
+      <button class="btn btn-success btn-lg" id="impGo">
+        <span class="btn-label">{{ icon('upload', 18) }} {{ _('Import {n} kaizens now', n=result.imported) }}</span>
+        <span class="btn-busy d-none"><span class="spinner-border spinner-border-sm me-1"></span>{{ _('Importing…') }}</span>
+      </button>
+    </form>
+    {% else %}
+    <div class="alert alert-info mb-0 py-2">{{ _('Nothing new to import - every row is already in the portal.') }}</div>
+    {% endif %}
+    <form method="post" action="{{ url_for('imports.cancel') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="token" value="{{ token }}">
+      <button class="btn btn-outline-secondary">{{ _('Cancel') }}</button>
+    </form>
+  </div>
+  {% else %}
+  <hr>
+  <div class="d-flex flex-wrap gap-2">
+    {% if sup %}
+    <a class="btn btn-primary" href="{{ url_for('kaizens.my') }}">{{ icon('list', 17) }} {{ _('Open My Kaizens') }}</a>
+    {% else %}
+    <a class="btn btn-primary" href="{{ url_for('register.index') }}">{{ icon('table', 17) }} {{ _('Open Register') }}</a>
+    {% endif %}
+    <a class="btn btn-outline-primary" href="{{ url_for('dashboard.index') }}">{{ icon('chart', 17) }} {{ _('Open Dashboard') }}</a>
+    <a class="btn btn-outline-secondary" href="{{ url_for('imports.index') }}">{{ icon('upload', 17) }} {{ _('Import another file') }}</a>
+  </div>
+  {% endif %}
+</div>
+
+{% if result.problems %}
+<div class="card mb-3">
+  <div class="card-header bg-white d-flex flex-wrap align-items-center gap-2">
+    <h2 class="h6 fw-bold mb-0 me-auto">{{ _('Rows to check') }}</h2>
+    <div class="btn-group btn-group-sm imp-filter" role="group" aria-label="{{ _('Show') }}">
+      <button type="button" class="btn btn-outline-secondary active" data-level="">{{ _('All') }} {{ result.problems|length }}</button>
+      {% for lv in levels %}{% if result.counts[lv] %}
+      <button type="button" class="btn btn-outline-secondary" data-level="{{ lv }}">{{ {'ERROR': _('Errors'), 'WARNING': _('Warnings'), 'INFO': _('Notes')}[lv] }} {{ result.counts[lv] }}</button>
+      {% endif %}{% endfor %}
+    </div>
+  </div>
+  <div class="table-responsive" style="max-height: 460px">
+    <table class="table table-sm table-hover align-middle mb-0 small imp-problems">
+      <thead class="sticky-top bg-white"><tr><th>{{ _('Excel row') }}</th><th>{{ _('Level') }}</th><th>{{ _('Field') }}</th><th>{{ _('Problem') }}</th><th>{{ _('Value in Excel') }}</th></tr></thead>
+      <tbody>
+      {% for p in result.problems|sort(attribute='row') %}{% if loop.index <= preview_limit %}
+        <tr data-level="{{ p.level }}">
+          <td class="text-nowrap">{{ p.row }}</td>
+          <td><span class="imp-lv {{ p.level|lower }}">{{ {'ERROR': _('Error'), 'WARNING': _('Warning'), 'INFO': _('Note')}[p.level] }}</span></td>
+          <td class="text-nowrap">{{ _(p.field) }}</td>
+          <td>{{ tr(p.msg, **p.params) }}</td>
+          <td class="text-muted text-break">{{ p.value|truncate(70) }}</td>
+        </tr>
+      {% endif %}{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if result.problems|length > preview_limit %}
+  <div class="card-footer small text-muted">{{ _('Showing the first {n} lines. The report has all of them.', n=preview_limit) }}</div>
+  {% endif %}
+</div>
+{% endif %}
+{% endif %}
+
+{% if history %}
+<div class="section-title mt-4"><h2>{{ _('Recent imports') }}</h2></div>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-sm mb-0 small align-middle">
+      <thead><tr><th>{{ _('When') }}</th><th>{{ _('By') }}</th><th>{{ _('File') }}</th><th class="text-end">{{ _('Imported') }}</th><th class="text-end">{{ _('Already in the portal (skipped)') }}</th></tr></thead>
+      <tbody>{% for h in history %}
+        <tr><td class="text-nowrap">{{ h.ts }}</td><td>{{ h.by }}</td><td class="text-break">{{ h.file }}</td>
+          <td class="text-end fw-semibold">{{ h.imported }}</td><td class="text-end">{{ h.duplicates if h.duplicates is not none else '–' }}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  function busy(form, btn) {
+    if (!form || !btn) return;
+    form.addEventListener('submit', function (e) {
+      // data-confirm is asked once by the portal's own dialog (app.js); wait for its "Yes"
+      if (e.defaultPrevented) return;
+      btn.disabled = true;
+      btn.querySelector('.btn-label').classList.add('d-none');
+      btn.querySelector('.btn-busy').classList.remove('d-none');
+    });
+  }
+  busy(document.getElementById('impForm'), document.getElementById('impBtn'));
+  busy(document.getElementById('impConfirm'), document.getElementById('impGo'));
+
+  // Drop zone: show the chosen file name; accept a dragged file
+  var drop = document.getElementById('impDrop'), input = document.getElementById('impFile'),
+      text = document.getElementById('impDropText');
+  if (drop && input) {
+    var show = function () {
+      var f = input.files && input.files[0];
+      drop.classList.toggle('has-file', !!f);
+      if (f) text.textContent = f.name + '  ·  ' + (f.size / 1048576).toFixed(1) + ' MB';
+    };
+    input.addEventListener('change', show);
+    ['dragenter', 'dragover'].forEach(function (ev) {
+      drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('drag'); });
+    });
+    ['dragleave', 'drop'].forEach(function (ev) {
+      drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('drag'); });
+    });
+    drop.addEventListener('drop', function (e) {
+      if (e.dataTransfer && e.dataTransfer.files.length) { input.files = e.dataTransfer.files; show(); }
+    });
+  }
+
+  // Filter the problem list by level
+  document.querySelectorAll('.imp-filter [data-level]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.imp-filter [data-level]').forEach(function (x) { x.classList.toggle('active', x === b); });
+      document.querySelectorAll('.imp-problems tbody tr').forEach(function (tr) {
+        tr.hidden = !!b.dataset.level && tr.dataset.level !== b.dataset.level;
+      });
+    });
+  });
+})();
+</script>
+{% endblock %}

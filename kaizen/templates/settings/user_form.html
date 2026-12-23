@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header with context %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ _('Add login') if new else _('Edit login') }}{% endblock %}
+{% block content %}
+{{ page_header(_('Add login') if new else u.name,
+   _('Give a Supervisor, HOD or Admin login. A Supervisor or HOD must have a department. They must change the password at first login.') if new else _('Employee code') ~ ' ' ~ u.emp_code,
+   crumbs=[(_('Settings'), url_for('settings.index')), (_('Logins'), url_for('settings.users'))]) }}
+
+<div class="row g-3">
+<div class="col-lg-8">
+<form method="post" class="card card-body" data-dirty-guard>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="op" value="save">
+  <h2 class="form-section">{{ _('Employee details') }}</h2>
+  <div class="row g-3">
+    {% if new %}
+    <div class="col-md-4">
+      <label class="form-label req" for="emp_code">{{ _('Employee code') }}</label>
+      <input class="form-control form-control-lg" id="emp_code" name="emp_code" required maxlength="30" value="{{ u.get('emp_code', '') }}">
+    </div>
+    {% endif %}
+    <div class="col-md-8">
+      <label class="form-label req" for="name">{{ _('Name') }}</label>
+      <input class="form-control form-control-lg" id="name" name="name" required maxlength="80" value="{{ u['name'] if u['name'] else '' }}">
+    </div>
+    <div class="col-md-6">
+      <label class="form-label" for="cell_id">{{ _('Department') }}</label>
+      <select class="form-select form-select-lg" id="cell_id" name="cell_id">
+        <option value="">{{ _('-- None --') }}</option>
+        {% for c in cells if c.active or (u['cell_id']|string) == (c.id|string) %}
+        <option value="{{ c.id }}" {{ 'selected' if (u['cell_id']|string) == (c.id|string) }}>{{ c.name }}{{ ' (' ~ _('inactive') ~ ')' if not c.active }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label" for="role">{{ _('Role') }}</label>
+      <select class="form-select form-select-lg" id="role" name="role">
+        {% for r in roles %}<option value="{{ r }}" {{ 'selected' if u['role'] == r }}>{{ role_label(r) }}</option>{% endfor %}
+      </select>
+    </div>
+    {% if new %}
+    <div class="col-md-6">
+      <label class="form-label req" for="password">{{ _('Initial password') }}</label>
+      <input class="form-control form-control-lg" id="password" name="password" type="password" required minlength="6" autocomplete="new-password"
+             data-pw data-pw-strength>
+      <div class="form-text">{{ _('User must change it at first login.') }}</div>
+    </div>
+    {% endif %}
+  </div>
+  <h2 class="form-section mt-4">{{ _('Access') }}</h2>
+  <div class="d-flex flex-column gap-2">
+    {% if g.user.role == 'admin' %}
+    <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" name="can_download" value="1" id="can_download"
+           {{ 'checked' if u['can_download'] and u['can_download'] not in ('0', 0) }}> <label class="form-check-label" for="can_download">{{ _('Can download / export') }}</label></div>
+    {% else %}
+    <div class="small text-muted">{{ _('Download permission can only be changed by Admin.') }}</div>
+    {% endif %}
+    {% if not new %}
+    <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" name="active" value="1" id="active" {{ 'checked' if u['active'] }}>
+      <label class="form-check-label" for="active">{{ _('Active (can log in)') }}</label></div>
+    {% endif %}
+  </div>
+  <div class="mt-4 d-flex gap-2"><button class="btn btn-primary btn-lg">{{ icon('check', 18) }} {{ _('Save') }}</button>
+    <a class="btn btn-link btn-lg" href="{{ url_for('settings.users') }}">{{ _('Cancel') }}</a></div>
+</form>
+</div>
+
+{% if not new %}
+<div class="col-lg-4">
+<form method="post" class="card card-body" data-confirm="{{ _('Reset password for {name}? They will have to set a new one at next login.', name=u.name) }}"
+      data-confirm-ok="{{ _('Reset password') }}" data-confirm-tone="warning">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="op" value="reset">
+  <div class="d-flex gap-2 align-items-center mb-2"><span class="soft-ico amber">{{ icon('key', 20) }}</span><h2 class="h6 fw-bold mb-0">{{ _('Reset password') }}</h2></div>
+  <p class="small text-muted">{{ _('Give the employee a temporary password. Leave blank to create one automatically.') }}</p>
+  <input class="form-control mb-2" name="new_password" placeholder="{{ _('New temporary password (blank = auto)') }}" autocomplete="new-password" aria-label="{{ _('New temporary password') }}">
+  <button class="btn btn-warning">{{ _('Reset') }}</button>
+</form>
+
+{% if u.id != g.user.id %}
+<form method="post" action="{{ url_for('settings.user_delete', uid=u.id) }}" class="card card-body mt-3 border-danger-subtle"
+      data-confirm="{{ _('Delete the access of {name} ({code})? They will no longer be able to log in. This cannot be undone.', name=u.name, code=u.emp_code) }}"
+      data-confirm-ok="{{ _('Delete') }}" data-confirm-tone="danger">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="d-flex gap-2 align-items-center mb-2"><span class="soft-ico red">{{ icon('trash', 20) }}</span><h2 class="h6 fw-bold mb-0">{{ _('Delete user') }}</h2></div>
+  <p class="small text-muted">{{ _('Removes this login for good. If the employee has kaizens or approvals, their name stays on those records for history. To block the login only for a while, switch off "Active" instead.') }}</p>
+  <button class="btn btn-outline-danger">{{ icon('trash', 16) }} {{ _('Delete user') }}</button>
+</form>
+{% endif %}
+</div>
+{% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+{% if new %}
+<script>
+  // New user: tick "Can download" by default for HOD / coordinator / admin (as in the role table).
+  // Admin can still untick it.
+  (function () {
+    var role = document.getElementById('role'), dl = document.getElementById('can_download');
+    if (!role || !dl) return;
+    var touched = false;
+    dl.addEventListener('change', function () { touched = true; });
+    var apply = function () { if (!touched) dl.checked = true; };    // every login: Reports allowed by default
+    role.addEventListener('change', apply); apply();
+  })();
+</script>
+{% endif %}
+{% endblock %}

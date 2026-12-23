@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge, pqcdsm_badges, pagination, page_header with context %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ _('Kaizen Register') }}{% endblock %}
+{% block main_class %}app-wide{% endblock %}
+{% block content %}
+{% set n_filters = args|reject('in', ['fy', 'status', 'page', 'sort', 'dir'])|list|length %}
+{# Column header that sorts the whole register (all pages) when clicked #}
+{% macro sort_th(key, label, cls='') -%}
+  {% set on = sort == key %}
+  {% set next_dir = ('asc' if direction == 'desc' else 'desc') if on else sorts[key] %}
+  <th class="{{ cls }}" scope="col"{% if on %} aria-sort="{{ 'ascending' if direction == 'asc' else 'descending' }}"{% endif %}>
+    <a class="th-sort" href="{{ url_for('register.index', **dict(args, sort=key, dir=next_dir, page=None)) }}"
+       title="{{ _('Sort by this column') }}">{{ label }}{{ icon(('sort-up' if direction == 'asc' else 'sort-down') if on else 'sort', 13) }}</a>
+  </th>
+{%- endmacro %}
+{% set can_del = g.user.role == 'admin' %}
+{% set back = request.full_path.rstrip('?') %}
+{% call page_header(_('Kaizen Register'), _('Every approved kaizen in one place. Click a row to open it.'), count=total) %}
+  <button class="btn btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#filterPanel"
+          aria-expanded="true" aria-controls="filterPanel">{{ icon('filter', 16) }} {{ _('Filters') }}
+    {% if n_filters %}<span class="nav-badge ms-1">{{ n_filters }}</span>{% endif %}</button>
+  {% if user_can_download %}
+  <a class="btn btn-success" href="{{ url_for('reports.register_xlsx', **args) }}">{{ icon('download', 16) }} {{ _('Excel') }}</a>
+  {% endif %}
+{% endcall %}
+
+<form method="get" class="collapse show" id="filterPanel" data-live-filter>
+  <div class="card card-body mb-3 filter-card">
+    {% include "_filters.html" %}
+    <div class="mt-3 d-flex flex-wrap gap-2 align-items-center">
+      <button class="btn btn-primary">{{ icon('search', 16) }} {{ _('Apply') }}</button>
+      <a class="btn btn-outline-secondary" href="{{ url_for('register.index') }}">{{ _('Clear all') }}</a>
+      <span class="small text-muted ms-auto d-none d-md-inline">{{ _('Dropdowns apply straight away · press Enter in a text box') }}</span>
+    </div>
+  </div>
+</form>
+
+{% if can_del %}
+<form method="post" action="{{ url_for('kaizens.bulk_delete') }}" id="bulkDel" class="bulk-del-bar d-none"
+      data-confirm="{{ _('Delete the ticked kaizens? This cannot be undone.') }}" data-confirm-ok="{{ _('Delete') }}" data-confirm-tone="danger">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="next" value="{{ back }}">
+  <span class="fw-semibold" id="bulkDelCount" aria-live="polite"></span>
+  <button type="button" class="btn btn-sm btn-link text-decoration-none" id="bulkDelClear">{{ _('Clear selection') }}</button>
+  <button class="btn btn-sm btn-danger ms-auto">{{ icon('trash', 15) }} {{ _('Delete ticked') }}</button>
+</form>
+{% endif %}
+<div class="card table-card">
+<div class="table-responsive register-table">
+<table class="table table-hover align-middle mb-0">
+  <thead>
+    <tr>
+      {% if can_del %}<th class="sel-col"><input type="checkbox" class="form-check-input" id="delAll" aria-label="{{ _('Tick all on this page') }}"></th>{% endif %}
+      {{ sort_th('no', _('Kaizen No.')) }}{{ sort_th('date', _('Date')) }}{{ sort_th('cell', _('Cell'), 'col-cell') }}{{ sort_th('part', _('Part / Machine'), 'col-part') }}
+      <th scope="col">{{ _('P/Q/C/D/S/M') }}</th>
+      {{ sort_th('pillar', _('Pillar')) }}{{ sort_th('theme', _('Theme'), 'col-theme') }}<th scope="col" class="idea-col">{{ _('Idea') }}</th>{{ sort_th('by', _('Implemented by')) }}
+      {{ sort_th('hd', _('HD A/I'), 'text-end') }}{{ sort_th('mp', _('MP')) }}{{ sort_th('saved', _('Saved/yr ₹'), 'text-end') }}{{ sort_th('status', _('Status')) }}
+    </tr>
+  </thead>
+  <tbody>
+  {% for k in rows %}
+    <tr data-href="{{ url_for('kaizens.view', kid=k.id) }}" class="clickable">
+      {% if can_del %}<td class="sel-col"><div class="sel-wrap"><input type="checkbox" class="form-check-input del-check" name="ids" value="{{ k.id }}" form="bulkDel"
+          aria-label="{{ _('Tick {no}', no=k.kaizen_no or '') }}">
+        <form method="post" action="{{ url_for('kaizens.delete', kid=k.id) }}" data-confirm-tone="danger" data-confirm-ok="{{ _('Delete') }}"
+              data-confirm="{{ _('Delete kaizen {no}? This cannot be undone.', no=k.kaizen_no or '') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="next" value="{{ back }}">
+          <button class="btn-icon row-del" title="{{ _('Delete') }}" aria-label="{{ _('Delete kaizen {no}', no=k.kaizen_no or '') }}">{{ icon('trash', 17) }}</button>
+        </form></div></td>{% endif %}
+      <td class="text-nowrap fw-semibold"><a href="{{ url_for('kaizens.view', kid=k.id) }}">{{ k.kaizen_no }}</a></td>
+      <td class="text-nowrap">{{ k.impl_date|d }}</td>
+      <td class="col-cell">{{ k.cell_name or '' }}</td>
+      <td class="col-part">{{ k.part_machine }}</td>
+      <td class="text-nowrap">{{ pqcdsm_badges(k.pqcdsm) }}</td>
+      <td>{{ k.pillar_name or '' }}</td>
+      <td class="col-theme"><div class="clamp-2" title="{{ k.theme_display or '' }}">{{ k.theme_display or '' }}</div></td>
+      <td><div class="clamp-2">{{ k.idea }}</div></td>
+      <td>{{ k.implemented_by }}</td>
+      <td class="text-end text-nowrap">{{ k.hd_applicable }}/{{ k.hd_implemented }}</td>
+      <td>{{ _(k.mp_worthy) if k.mp_worthy else '' }}</td>
+      <td class="text-end text-nowrap">{{ k.cost_saved|inr }}</td>
+      <td>{{ status_badge(k.status, k) }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="{{ 14 if can_del else 13 }}"><div class="empty-state"><span class="es-ico">{{ icon('search', 26) }}</span>
+      <div class="fw-semibold text-body">{{ _('No kaizens match these filters') }}</div>
+      <div class="small">{{ _('Try removing a filter or') }} <a href="{{ url_for('register.index') }}">{{ _('clear all') }}</a>.</div></div></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+</div>
+<div class="mt-3">{{ pagination(page, pages, 'register.index', args) }}</div>
+{% endblock %}
+
+{% block scripts %}
+{% if g.user.role == 'admin' %}
+<script>
+(function () {
+  var bar = document.getElementById('bulkDel'), out = document.getElementById('bulkDelCount'),
+      all = document.getElementById('delAll'), checks = [].slice.call(document.querySelectorAll('.del-check'));
+  function update() {
+    var n = checks.filter(function (c) { return c.checked; }).length;
+    bar.classList.toggle('d-none', !n);
+    out.textContent = AFPL.t('{n} selected', { n: n });
+    all.checked = n && n === checks.length; all.indeterminate = n > 0 && n < checks.length;
+    checks.forEach(function (c) { c.closest('tr').classList.toggle('row-picked', c.checked); });
+  }
+  checks.forEach(function (c) { c.addEventListener('change', update); });
+  all.addEventListener('change', function () { checks.forEach(function (c) { c.checked = all.checked; }); update(); });
+  document.getElementById('bulkDelClear').addEventListener('click', function () { all.checked = false; checks.forEach(function (c) { c.checked = false; }); update(); });
+  update();
+})();
+</script>
+{% endif %}
+{% endblock %}

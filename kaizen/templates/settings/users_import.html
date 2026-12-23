@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Bulk user import') }}{% endblock %}
+{% from "_macros.html" import page_header with context %}
+{% from "_icons.html" import icon %}
+{% block content %}
+{{ page_header(_('Bulk user import from Excel'), _('Add or update many employee logins at once.'),
+   crumbs=[(_('Settings'), url_for('settings.index')), (_('Logins'), url_for('settings.users'))]) }}
+<div class="row g-3">
+<div class="col-lg-6 order-lg-2">
+<div class="card card-body small h-100">
+  <div class="d-flex gap-2 align-items-center mb-2"><span class="soft-ico green">{{ icon('table', 20) }}</span><h2 class="h6 fw-bold mb-0">{{ _('How to prepare the file') }}</h2></div>
+  <p class="mb-1">{{ _('Prepare an Excel file (.xlsx). Row 1 must have these headings:') }}</p>
+  <table class="table table-sm table-bordered w-auto mb-2"><tr><th>Emp Code</th><th>Name</th><th>Department</th><th>Role</th><th>Download</th></tr>
+    <tr><td>1023</td><td>Ramesh Patil</td><td>Core Shop</td><td>HOD</td><td>Yes</td></tr>
+    <tr><td>1045</td><td>Sunita Jadhav</td><td>Fettling</td><td>HOD</td><td>Yes</td></tr></table>
+  <a class="btn btn-sm btn-outline-success mb-2 align-self-start" href="{{ url_for('settings.users_template') }}">{{ _('Download blank template (with dropdowns)') }}</a>
+  <ul class="mb-0">
+    <li>{{ _('Department must match the Cells list in Settings.') }}</li>
+    <li>{{ _('Role: Supervisor / HOD / Admin (blank = HOD). A Supervisor or HOD must have a department.') }}</li>
+    <li>{{ _('Existing employee codes are updated (their password is not changed).') }}</li>
+  </ul>
+</div>
+</div>
+<div class="col-lg-6">
+<form method="post" enctype="multipart/form-data" class="card card-body h-100">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label class="form-label req" for="file">{{ _('Excel file') }}</label>
+  <input class="form-control mb-3" type="file" id="file" name="file" accept=".xlsx" required>
+  <label class="form-label req" for="initial_password">{{ _('Initial password for NEW users') }}</label>
+  <input class="form-control mb-3" id="initial_password" name="initial_password" required minlength="6" autocomplete="off">
+  <div class="mt-auto"><button class="btn btn-primary btn-lg">{{ icon('upload', 18) }} {{ _('Import') }}</button></div>
+</form>
+</div>
+</div>
+<div class="mb-3"></div>
+{% if result %}
+<div class="alert {{ 'alert-success' if not result.errors else 'alert-warning' }}">
+  {{ _('Added:') }} <strong>{{ result.added }}</strong> · {{ _('Updated:') }} <strong>{{ result.updated }}</strong> · {{ _('Problems:') }} <strong>{{ result.errors|length }}</strong>
+</div>
+{% if result.errors %}<ul class="small">{% for e in result.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+{% endif %}
+{% endblock %}

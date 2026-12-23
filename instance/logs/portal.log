@@ -1,0 +1,600 @@
+2026-12-22 13:59:22,993 ERROR Exception on /kaizen/1271 [GET]
+Traceback (most recent call last):
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\permissions.py", line 31, in wrapped
+    APPROVER_ROLES = ("hod", "coordinator", "admin")
+                   ^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\views\kaizens.py", line 280, in view
+    # ---------------------------------------------------------------- view / delete
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+            abort(403)
+            ^^^^^^^^^^
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 151, in render_template
+    return _render(app, template, context)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 132, in _render
+    rv = template.render(context)
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 1295, in render
+    self.environment.handle_exception()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 942, in handle_exception
+    raise rewrite_traceback_stack(source=source)
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 5, in top-level template code
+    {% macro num(x) %}{% if x is none %}–{% elif x == x|int %}{{ x|int }}{% else %}{{ '%.2f'|format(x)|replace('.00', '') }}{% endif %}{% endmacro %}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\base.html", line 121, in top-level template code
+    {% block content %}{% endblock %}
+    ^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 18, in block 'content'
+    <h1 class="page-title">{{ k.kaizen_no or _('Draft kaizen') }} {{ status_badge(k.status, k) }}
+    ^^^^^^^^^^^^^^^^^^^^^
+TypeError: macro 'status_badge' takes not more than 1 argument(s)
+2026-12-22 13:59:23,055 ERROR Error on GET /kaizen/1271 (user admin): TypeError("macro 'status_badge' takes not more than 1 argument(s)")
+2026-12-22 13:59:28,202 ERROR Exception on /kaizen/1270 [GET]
+Traceback (most recent call last):
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\permissions.py", line 31, in wrapped
+    APPROVER_ROLES = ("hod", "coordinator", "admin")
+                   ^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\views\kaizens.py", line 280, in view
+    # ---------------------------------------------------------------- view / delete
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+            abort(403)
+            ^^^^^^^^^^
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 151, in render_template
+    return _render(app, template, context)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 132, in _render
+    rv = template.render(context)
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 1295, in render
+    self.environment.handle_exception()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 942, in handle_exception
+    raise rewrite_traceback_stack(source=source)
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 5, in top-level template code
+    {% macro num(x) %}{% if x is none %}–{% elif x == x|int %}{{ x|int }}{% else %}{{ '%.2f'|format(x)|replace('.00', '') }}{% endif %}{% endmacro %}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\base.html", line 121, in top-level template code
+    {% block content %}{% endblock %}
+    ^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 18, in block 'content'
+    <h1 class="page-title">{{ k.kaizen_no or _('Draft kaizen') }} {{ status_badge(k.status, k) }}
+    ^^^^^^^^^^^^^^^^^^^^^
+TypeError: macro 'status_badge' takes not more than 1 argument(s)
+2026-12-22 13:59:28,206 ERROR Error on GET /kaizen/1270 (user admin): TypeError("macro 'status_badge' takes not more than 1 argument(s)")
+2026-12-22 13:59:30,666 ERROR Exception on /kaizen/1269 [GET]
+Traceback (most recent call last):
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\permissions.py", line 31, in wrapped
+    APPROVER_ROLES = ("hod", "coordinator", "admin")
+                   ^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\views\kaizens.py", line 280, in view
+    # ---------------------------------------------------------------- view / delete
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+            abort(403)
+            ^^^^^^^^^^
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 151, in render_template
+    return _render(app, template, context)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 132, in _render
+    rv = template.render(context)
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 1295, in render
+    self.environment.handle_exception()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 942, in handle_exception
+    raise rewrite_traceback_stack(source=source)
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 5, in top-level template code
+    {% macro num(x) %}{% if x is none %}–{% elif x == x|int %}{{ x|int }}{% else %}{{ '%.2f'|format(x)|replace('.00', '') }}{% endif %}{% endmacro %}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\base.html", line 121, in top-level template code
+    {% block content %}{% endblock %}
+    ^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 18, in block 'content'
+    <h1 class="page-title">{{ k.kaizen_no or _('Draft kaizen') }} {{ status_badge(k.status, k) }}
+    ^^^^^^^^^^^^^^^^^^^^^
+TypeError: macro 'status_badge' takes not more than 1 argument(s)
+2026-12-22 13:59:30,668 ERROR Error on GET /kaizen/1269 (user admin): TypeError("macro 'status_badge' takes not more than 1 argument(s)")
+2026-12-22 13:59:38,172 ERROR Exception on /kaizen/1268 [GET]
+Traceback (most recent call last):
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\permissions.py", line 31, in wrapped
+    APPROVER_ROLES = ("hod", "coordinator", "admin")
+                   ^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\views\kaizens.py", line 280, in view
+    # ---------------------------------------------------------------- view / delete
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+            abort(403)
+            ^^^^^^^^^^
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 151, in render_template
+    return _render(app, template, context)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 132, in _render
+    rv = template.render(context)
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 1295, in render
+    self.environment.handle_exception()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 942, in handle_exception
+    raise rewrite_traceback_stack(source=source)
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 5, in top-level template code
+    {% macro num(x) %}{% if x is none %}–{% elif x == x|int %}{{ x|int }}{% else %}{{ '%.2f'|format(x)|replace('.00', '') }}{% endif %}{% endmacro %}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\base.html", line 121, in top-level template code
+    {% block content %}{% endblock %}
+    ^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 18, in block 'content'
+    <h1 class="page-title">{{ k.kaizen_no or _('Draft kaizen') }} {{ status_badge(k.status, k) }}
+    ^^^^^^^^^^^^^^^^^^^^^
+TypeError: macro 'status_badge' takes not more than 1 argument(s)
+2026-12-22 13:59:38,179 ERROR Error on GET /kaizen/1268 (user admin): TypeError("macro 'status_badge' takes not more than 1 argument(s)")
+2026-12-22 14:03:26,540 ERROR Exception on /kaizen/1269 [GET]
+Traceback (most recent call last):
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\permissions.py", line 31, in wrapped
+    APPROVER_ROLES = ("hod", "coordinator", "admin")
+                   ^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\views\kaizens.py", line 280, in view
+    # ---------------------------------------------------------------- view / delete
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+            abort(403)
+            ^^^^^^^^^^
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 151, in render_template
+    return _render(app, template, context)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 132, in _render
+    rv = template.render(context)
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 1295, in render
+    self.environment.handle_exception()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 942, in handle_exception
+    raise rewrite_traceback_stack(source=source)
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 5, in top-level template code
+    {% macro num(x) %}{% if x is none %}–{% elif x == x|int %}{{ x|int }}{% else %}{{ '%.2f'|format(x)|replace('.00', '') }}{% endif %}{% endmacro %}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\base.html", line 121, in top-level template code
+    {% block content %}{% endblock %}
+    ^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 18, in block 'content'
+    <h1 class="page-title">{{ k.kaizen_no or _('Draft kaizen') }} {{ status_badge(k.status, k) }}
+    ^^^^^^^^^^^^^^^^^^^^^
+TypeError: macro 'status_badge' takes not more than 1 argument(s)
+2026-12-22 14:03:26,544 ERROR Error on GET /kaizen/1269 (user admin): TypeError("macro 'status_badge' takes not more than 1 argument(s)")
+2026-12-22 14:39:55,149 ERROR Exception on /kaizen/1271 [GET]
+Traceback (most recent call last):
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\permissions.py", line 31, in wrapped
+    APPROVER_ROLES = ("hod", "coordinator", "admin")
+                   ^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\views\kaizens.py", line 280, in view
+    # ---------------------------------------------------------------- view / delete
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+            abort(403)
+            ^^^^^^^^^^
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 151, in render_template
+    return _render(app, template, context)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 132, in _render
+    rv = template.render(context)
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 1295, in render
+    self.environment.handle_exception()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 942, in handle_exception
+    raise rewrite_traceback_stack(source=source)
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 5, in top-level template code
+    {% macro num(x) %}{% if x is none %}–{% elif x == x|int %}{{ x|int }}{% else %}{{ '%.2f'|format(x)|replace('.00', '') }}{% endif %}{% endmacro %}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\base.html", line 121, in top-level template code
+    {% block content %}{% endblock %}
+    ^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 18, in block 'content'
+    <h1 class="page-title">{{ k.kaizen_no or _('Draft kaizen') }} {{ status_badge(k.status, k) }}
+    ^^^^^^^^^^^^^^^^^^^^^
+TypeError: macro 'status_badge' takes not more than 1 argument(s)
+2026-12-22 14:39:55,158 ERROR Error on GET /kaizen/1271 (user admin): TypeError("macro 'status_badge' takes not more than 1 argument(s)")
+2026-12-22 14:50:58,621 ERROR Exception on /kaizen/1198 [GET]
+Traceback (most recent call last):
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\permissions.py", line 31, in wrapped
+    APPROVER_ROLES = ("hod", "coordinator", "admin")
+                   ^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\views\kaizens.py", line 280, in view
+    # ---------------------------------------------------------------- view / delete
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+            abort(403)
+            ^^^^^^^^^^
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 151, in render_template
+    return _render(app, template, context)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 132, in _render
+    rv = template.render(context)
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 1295, in render
+    self.environment.handle_exception()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 942, in handle_exception
+    raise rewrite_traceback_stack(source=source)
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 5, in top-level template code
+    {% macro num(x) %}{% if x is none %}–{% elif x == x|int %}{{ x|int }}{% else %}{{ '%.2f'|format(x)|replace('.00', '') }}{% endif %}{% endmacro %}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\base.html", line 121, in top-level template code
+    {% block content %}{% endblock %}
+    ^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 18, in block 'content'
+    <h1 class="page-title">{{ k.kaizen_no or _('Draft kaizen') }} {{ status_badge(k.status, k) }}
+    ^^^^^^^^^^^^^^^^^^^^^
+TypeError: macro 'status_badge' takes not more than 1 argument(s)
+2026-12-22 14:50:58,624 ERROR Error on GET /kaizen/1198 (user admin): TypeError("macro 'status_badge' takes not more than 1 argument(s)")
+2026-12-22 14:51:31,501 ERROR Exception on /kaizen/1198 [GET]
+Traceback (most recent call last):
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\permissions.py", line 31, in wrapped
+    APPROVER_ROLES = ("hod", "coordinator", "admin")
+                   ^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\views\kaizens.py", line 280, in view
+    # ---------------------------------------------------------------- view / delete
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+            abort(403)
+            ^^^^^^^^^^
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 151, in render_template
+    return _render(app, template, context)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 132, in _render
+    rv = template.render(context)
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 1295, in render
+    self.environment.handle_exception()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 942, in handle_exception
+    raise rewrite_traceback_stack(source=source)
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 5, in top-level template code
+    {% macro num(x) %}{% if x is none %}–{% elif x == x|int %}{{ x|int }}{% else %}{{ '%.2f'|format(x)|replace('.00', '') }}{% endif %}{% endmacro %}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\base.html", line 121, in top-level template code
+    {% block content %}{% endblock %}
+    ^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 18, in block 'content'
+    <h1 class="page-title">{{ k.kaizen_no or _('Draft kaizen') }} {{ status_badge(k.status, k) }}
+    ^^^^^^^^^^^^^^^^^^^^^
+TypeError: macro 'status_badge' takes not more than 1 argument(s)
+2026-12-22 14:51:31,505 ERROR Error on GET /kaizen/1198 (user 10031): TypeError("macro 'status_badge' takes not more than 1 argument(s)")
+2026-12-22 14:53:41,769 ERROR Exception on /kaizen/1198 [GET]
+Traceback (most recent call last):
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\permissions.py", line 31, in wrapped
+    APPROVER_ROLES = ("hod", "coordinator", "admin")
+                   ^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\views\kaizens.py", line 280, in view
+    # ---------------------------------------------------------------- view / delete
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+            abort(403)
+            ^^^^^^^^^^
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 151, in render_template
+    return _render(app, template, context)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 132, in _render
+    rv = template.render(context)
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 1295, in render
+    self.environment.handle_exception()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 942, in handle_exception
+    raise rewrite_traceback_stack(source=source)
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 5, in top-level template code
+    {% macro num(x) %}{% if x is none %}–{% elif x == x|int %}{{ x|int }}{% else %}{{ '%.2f'|format(x)|replace('.00', '') }}{% endif %}{% endmacro %}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\base.html", line 121, in top-level template code
+    {% block content %}{% endblock %}
+    ^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 18, in block 'content'
+    <h1 class="page-title">{{ k.kaizen_no or _('Draft kaizen') }} {{ status_badge(k.status, k) }}
+    ^^^^^^^^^^^^^^^^^^^^^
+TypeError: macro 'status_badge' takes not more than 1 argument(s)
+2026-12-22 14:53:41,772 ERROR Error on GET /kaizen/1198 (user admin): TypeError("macro 'status_badge' takes not more than 1 argument(s)")
+2026-12-22 14:55:00,728 ERROR Exception on /kaizen/1198 [GET]
+Traceback (most recent call last):
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\permissions.py", line 31, in wrapped
+    APPROVER_ROLES = ("hod", "coordinator", "admin")
+                   ^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\views\kaizens.py", line 280, in view
+    # ---------------------------------------------------------------- view / delete
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+            abort(403)
+            ^^^^^^^^^^
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 151, in render_template
+    return _render(app, template, context)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 132, in _render
+    rv = template.render(context)
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 1295, in render
+    self.environment.handle_exception()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 942, in handle_exception
+    raise rewrite_traceback_stack(source=source)
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 5, in top-level template code
+    {% macro num(x) %}{% if x is none %}–{% elif x == x|int %}{{ x|int }}{% else %}{{ '%.2f'|format(x)|replace('.00', '') }}{% endif %}{% endmacro %}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\base.html", line 121, in top-level template code
+    {% block content %}{% endblock %}
+    ^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 18, in block 'content'
+    <h1 class="page-title">{{ k.kaizen_no or _('Draft kaizen') }} {{ status_badge(k.status, k) }}
+    ^^^^^^^^^^^^^^^^^^^^^
+TypeError: macro 'status_badge' takes not more than 1 argument(s)
+2026-12-22 14:55:00,736 ERROR Error on GET /kaizen/1198 (user admin): TypeError("macro 'status_badge' takes not more than 1 argument(s)")
+2026-12-22 14:55:03,551 ERROR Exception on /kaizen/1198 [GET]
+Traceback (most recent call last):
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\permissions.py", line 31, in wrapped
+    APPROVER_ROLES = ("hod", "coordinator", "admin")
+                   ^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\views\kaizens.py", line 280, in view
+    # ---------------------------------------------------------------- view / delete
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+            abort(403)
+            ^^^^^^^^^^
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 151, in render_template
+    return _render(app, template, context)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 132, in _render
+    rv = template.render(context)
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 1295, in render
+    self.environment.handle_exception()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 942, in handle_exception
+    raise rewrite_traceback_stack(source=source)
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 5, in top-level template code
+    {% macro num(x) %}{% if x is none %}–{% elif x == x|int %}{{ x|int }}{% else %}{{ '%.2f'|format(x)|replace('.00', '') }}{% endif %}{% endmacro %}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\base.html", line 121, in top-level template code
+    {% block content %}{% endblock %}
+    ^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 18, in block 'content'
+    <h1 class="page-title">{{ k.kaizen_no or _('Draft kaizen') }} {{ status_badge(k.status, k) }}
+    ^^^^^^^^^^^^^^^^^^^^^
+TypeError: macro 'status_badge' takes not more than 1 argument(s)
+2026-12-22 14:55:03,554 ERROR Error on GET /kaizen/1198 (user admin): TypeError("macro 'status_badge' takes not more than 1 argument(s)")
+2026-12-22 14:56:44,719 ERROR Exception on /kaizen/1198 [GET]
+Traceback (most recent call last):
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\permissions.py", line 31, in wrapped
+    APPROVER_ROLES = ("hod", "coordinator", "admin")
+                   ^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\views\kaizens.py", line 280, in view
+    # ---------------------------------------------------------------- view / delete
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+            abort(403)
+            ^^^^^^^^^^
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 151, in render_template
+    return _render(app, template, context)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 132, in _render
+    rv = template.render(context)
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 1295, in render
+    self.environment.handle_exception()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 942, in handle_exception
+    raise rewrite_traceback_stack(source=source)
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 5, in top-level template code
+    {% macro num(x) %}{% if x is none %}–{% elif x == x|int %}{{ x|int }}{% else %}{{ '%.2f'|format(x)|replace('.00', '') }}{% endif %}{% endmacro %}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\base.html", line 121, in top-level template code
+    {% block content %}{% endblock %}
+    ^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 18, in block 'content'
+    <h1 class="page-title">{{ k.kaizen_no or _('Draft kaizen') }} {{ status_badge(k.status, k) }}
+    ^^^^^^^^^^^^^^^^^^^^^
+TypeError: macro 'status_badge' takes not more than 1 argument(s)
+2026-12-22 14:56:44,722 ERROR Error on GET /kaizen/1198 (user admin): TypeError("macro 'status_badge' takes not more than 1 argument(s)")
+2026-12-22 14:56:48,903 ERROR Exception on /kaizen/1198 [GET]
+Traceback (most recent call last):
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\permissions.py", line 31, in wrapped
+    APPROVER_ROLES = ("hod", "coordinator", "admin")
+                   ^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\views\kaizens.py", line 280, in view
+    # ---------------------------------------------------------------- view / delete
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+            abort(403)
+            ^^^^^^^^^^
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 151, in render_template
+    return _render(app, template, context)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 132, in _render
+    rv = template.render(context)
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 1295, in render
+    self.environment.handle_exception()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 942, in handle_exception
+    raise rewrite_traceback_stack(source=source)
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 5, in top-level template code
+    {% macro num(x) %}{% if x is none %}–{% elif x == x|int %}{{ x|int }}{% else %}{{ '%.2f'|format(x)|replace('.00', '') }}{% endif %}{% endmacro %}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\base.html", line 121, in top-level template code
+    {% block content %}{% endblock %}
+    ^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 18, in block 'content'
+    <h1 class="page-title">{{ k.kaizen_no or _('Draft kaizen') }} {{ status_badge(k.status, k) }}
+    ^^^^^^^^^^^^^^^^^^^^^
+TypeError: macro 'status_badge' takes not more than 1 argument(s)
+2026-12-22 14:56:48,906 ERROR Error on GET /kaizen/1198 (user admin): TypeError("macro 'status_badge' takes not more than 1 argument(s)")
+2026-12-22 14:59:02,944 ERROR Exception on /kaizen/1198 [GET]
+Traceback (most recent call last):
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\permissions.py", line 31, in wrapped
+    APPROVER_ROLES = ("hod", "coordinator", "admin")
+                   ^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\views\kaizens.py", line 280, in view
+    # ---------------------------------------------------------------- view / delete
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+            abort(403)
+            ^^^^^^^^^^
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 151, in render_template
+    return _render(app, template, context)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 132, in _render
+    rv = template.render(context)
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 1295, in render
+    self.environment.handle_exception()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 942, in handle_exception
+    raise rewrite_traceback_stack(source=source)
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 5, in top-level template code
+    {% macro num(x) %}{% if x is none %}–{% elif x == x|int %}{{ x|int }}{% else %}{{ '%.2f'|format(x)|replace('.00', '') }}{% endif %}{% endmacro %}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\base.html", line 121, in top-level template code
+    {% block content %}{% endblock %}
+    ^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 18, in block 'content'
+    <h1 class="page-title">{{ k.kaizen_no or _('Draft kaizen') }} {{ status_badge(k.status, k) }}
+    ^^^^^^^^^^^^^^^^^^^^^
+TypeError: macro 'status_badge' takes not more than 1 argument(s)
+2026-12-22 14:59:02,948 ERROR Error on GET /kaizen/1198 (user admin): TypeError("macro 'status_badge' takes not more than 1 argument(s)")
+2026-12-22 14:59:35,104 ERROR Exception on /kaizen/1272 [GET]
+Traceback (most recent call last):
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\permissions.py", line 31, in wrapped
+    APPROVER_ROLES = ("hod", "coordinator", "admin")
+                   ^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\views\kaizens.py", line 280, in view
+    # ---------------------------------------------------------------- view / delete
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+            abort(403)
+            ^^^^^^^^^^
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 151, in render_template
+    return _render(app, template, context)
+  File "F:\kaizen_project\venv\Lib\site-packages\flask\templating.py", line 132, in _render
+    rv = template.render(context)
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 1295, in render
+    self.environment.handle_exception()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "F:\kaizen_project\venv\Lib\site-packages\jinja2\environment.py", line 942, in handle_exception
+    raise rewrite_traceback_stack(source=source)
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 5, in top-level template code
+    {% macro num(x) %}{% if x is none %}–{% elif x == x|int %}{{ x|int }}{% else %}{{ '%.2f'|format(x)|replace('.00', '') }}{% endif %}{% endmacro %}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\base.html", line 121, in top-level template code
+    {% block content %}{% endblock %}
+    ^^^^^^^^^^^^^^^^^^^^^^^
+  File "F:\kaizen_project\kaizen\templates\kaizen\view.html", line 18, in block 'content'
+    <h1 class="page-title">{{ k.kaizen_no or _('Draft kaizen') }} {{ status_badge(k.status, k) }}
+    ^^^^^^^^^^^^^^^^^^^^^
+TypeError: macro 'status_badge' takes not more than 1 argument(s)
+2026-12-22 14:59:35,110 ERROR Error on GET /kaizen/1272 (user admin): TypeError("macro 'status_badge' takes not more than 1 argument(s)")

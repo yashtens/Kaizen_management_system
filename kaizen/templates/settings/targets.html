@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header with context %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ _('Monthly targets') }}{% endblock %}
+{% block content %}
+{% call page_header(_('Monthly kaizen targets'), _('Target is compared with kaizens + HD implemented each month on the dashboard. Leave a month blank for no target.'),
+   crumbs=[(_('Settings'), url_for('settings.index'))]) %}
+  <form method="get" class="m-0">
+    <select class="form-select w-auto" name="fy" onchange="this.form.submit()" aria-label="{{ _('Financial year') }}">
+      {% for f in fys %}<option value="{{ f }}" {{ 'selected' if f == fy }}>{{ _('FY') }} {{ fy_label(f) }}</option>{% endfor %}
+    </select>
+  </form>
+{% endcall %}
+
+<form method="post" class="card card-body mb-4" data-dirty-guard>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="fy" value="{{ fy }}">
+  <div class="d-flex flex-wrap gap-3 mb-3 align-items-end">
+    <div>
+      <label class="form-label small mb-1" for="fillAll">{{ _('Same target for all months') }}</label>
+      <div class="input-group">
+        <input class="form-control" type="number" min="0" id="fillAll" style="width:8rem" inputmode="numeric">
+        <button type="button" class="btn btn-outline-secondary" id="fillBtn">{{ _('Fill all') }}</button>
+      </div>
+    </div>
+    <div class="ms-auto text-end">
+      <div class="small text-muted">{{ _('Year total') }}</div>
+      <div class="fs-3 fw-bold" style="font-variant-numeric:tabular-nums" id="tTotal">0</div>
+    </div>
+  </div>
+  <div class="row g-2">
+    {% for m in months %}
+    <div class="col-6 col-md-3 col-lg-2">
+      <div class="target-cell">
+        <label class="form-label" for="t_{{ m }}">{{ month_label(m) }}</label>
+        <input class="form-control t-input" type="number" min="0" step="1" id="t_{{ m }}" name="t_{{ m }}"
+               value="{{ tmap.get(m) or '' }}" inputmode="numeric" placeholder="–">
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="mt-3"><button class="btn btn-primary btn-lg">{{ icon('check', 18) }} {{ _('Save targets') }}</button></div>
+</form>
+
+<div class="card card-body">
+  <div class="d-flex gap-3 align-items-start flex-wrap">
+    <span class="soft-ico navy">{{ icon('calendar', 22) }}</span>
+    <div class="flex-grow-1">
+      <h2 class="h6 fw-bold mb-1">{{ _('Default financial year') }}</h2>
+      <p class="small text-muted mb-2">{{ _('The dashboard and reports open with this year.') }}</p>
+      <form method="post" action="{{ url_for('settings.set_fy') }}" class="d-flex gap-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <select class="form-select w-auto" name="default_fy" aria-label="{{ _('Default financial year') }}">
+          {% for f in fys %}<option value="{{ f }}" {{ 'selected' if f == fy }}>{{ _('FY') }} {{ fy_label(f) }}</option>{% endfor %}
+        </select>
+        <button class="btn btn-outline-primary">{{ _('Set as default') }}</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var inputs = document.querySelectorAll('.t-input'), total = document.getElementById('tTotal');
+  function sum() {
+    var s = 0;
+    inputs.forEach(function (i) { var v = parseInt(i.value, 10); if (v > 0) s += v; });
+    total.textContent = s.toLocaleString('en-IN');
+  }
+  inputs.forEach(function (i) { i.addEventListener('input', sum); });
+  document.getElementById('fillBtn').addEventListener('click', function () {
+    var v = document.getElementById('fillAll').value;
+    inputs.forEach(function (i) { i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); });
+  });
+  sum();
+})();
+</script>
+{% endblock %}

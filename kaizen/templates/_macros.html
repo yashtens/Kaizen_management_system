@@ -1,0 +1,77 @@
+{# Reusable pieces for templates #}
+
+{% macro status_badge(status, k=none) -%}
+  {%- if status == 'Submitted' and k is not none and 'hod_approved_at' in k.keys() -%}
+  <span class="badge status-submitted{{ ' step-admin' if k.hod_approved_at }}">{{ _('Waiting for Admin') if k.hod_approved_at else _('Waiting for HOD') }}</span>
+  {%- else -%}
+  <span class="badge status-{{ status|lower }}">{{ status_label(status) }}</span>
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro pqcdsm_badges(value) -%}
+  {% for l in (value or '').split(',') if l %}<span class="badge pq-badge" title="{{ pq_label(l) }}">{{ l }}</span>{% endfor %}
+{%- endmacro %}
+
+{% macro pagination(page, pages, endpoint, args) -%}
+  {% if pages > 1 %}
+  <nav aria-label="{{ _('Pages') }}" class="d-print-none">
+    <ul class="pagination pagination-lg justify-content-center flex-wrap">
+      <li class="page-item {{ 'disabled' if page <= 1 }}">
+        <a class="page-link" href="{{ url_for(endpoint, page=page-1, **args) }}">‹ {{ _('Prev') }}</a></li>
+      {% for p in range([1, page-2]|max, [pages, page+2]|min + 1) %}
+        <li class="page-item {{ 'active' if p == page }}"><a class="page-link" href="{{ url_for(endpoint, page=p, **args) }}">{{ p }}</a></li>
+      {% endfor %}
+      <li class="page-item {{ 'disabled' if page >= pages }}">
+        <a class="page-link" href="{{ url_for(endpoint, page=page+1, **args) }}">{{ _('Next') }} ›</a></li>
+    </ul>
+  </nav>
+  {% endif %}
+{%- endmacro %}
+
+{# Page header: breadcrumb + title + subtitle + optional action buttons.
+   crumbs = [(label, url), ...]. Use with {% call page_header(...) %}buttons{% endcall %} for actions. #}
+{% macro page_header(title, sub=None, crumbs=None, count=None) -%}
+  <div class="page-head">
+    <div class="min-w-0">
+      {% if crumbs %}<nav class="crumbs" aria-label="{{ _('Breadcrumb') }}">{% for label, url in crumbs %}<a href="{{ url }}">{{ label }}</a><span aria-hidden="true">›</span>{% endfor %}<span class="text-truncate">{{ title }}</span></nav>{% endif %}
+      <h1 class="page-title">{{ title }}{% if count is not none %} <span class="count-pill">{{ count }}</span>{% endif %}</h1>
+      {% if sub %}<p class="page-sub">{{ sub }}</p>{% endif %}
+    </div>
+    {% if caller is defined %}<div class="page-actions">{{ caller() }}</div>{% endif %}
+  </div>
+{%- endmacro %}
+
+{% macro field_error(errors, name) -%}
+  {% if errors.get(name) %}<div class="invalid-feedback d-block">{{ errors[name] }}</div>{% endif %}
+{%- endmacro %}
+
+{% macro invalid(errors, name) -%}{{ ' is-invalid' if errors.get(name) }}{%- endmacro %}
+
+{% macro options(items, selected, placeholder=None) -%}
+  <option value="">{{ placeholder if placeholder else _('-- Select --') }}</option>
+  {% for it in items %}
+    {% if it.active or (selected|string) == (it.id|string) %}
+    <option value="{{ it.id }}" {{ 'selected' if (selected|string) == (it.id|string) }}>{{ it.name }}{{ ' (' ~ _('inactive') ~ ')' if not it.active }}</option>
+    {% endif %}
+  {% endfor %}
+{%- endmacro %}
+
+
+{# Voice typing bar shown above a form that has microphone boxes (see static/js/voice.js).
+   Hidden until the script runs, so nothing shows when JavaScript is off. #}
+{% macro voice_bar() -%}
+<div class="voice-bar" id="voiceBar" hidden>
+  <span class="voice-bar-ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></svg></span>
+  <div class="voice-bar-text">
+    <b>{{ _('Speak instead of typing') }}</b>
+    <span>{{ _('Tap the microphone in a text box and speak. Tap it again to stop. Check the words before you submit.') }}</span>
+    <span class="voice-bar-msg" data-voice-msg hidden></span>
+  </div>
+  <div class="voice-langs" role="group" aria-label="{{ _('Language you will speak') }}">
+    <span class="voice-langs-label">{{ _('I will speak in') }}</span>
+    <button type="button" data-voice-lang="en-IN" lang="en" aria-pressed="false">English</button>
+    <button type="button" data-voice-lang="hi-IN" lang="hi" aria-pressed="false">हिंदी</button>
+    <button type="button" data-voice-lang="mr-IN" lang="mr" aria-pressed="false">मराठी</button>
+  </div>
+</div>
+{%- endmacro %}

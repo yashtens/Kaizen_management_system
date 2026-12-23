@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header with context %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ _('Reports & Download') }}{% endblock %}
+{% block content %}
+{{ page_header(_('Reports & Download'), _('You can download: {scope}. Every download is recorded in the audit log.', scope=scope_text)) }}
+
+<div class="row g-3 mb-3">
+  <div class="col-12 col-lg-6">
+    <form method="get" action="{{ url_for('reports.summary_xlsx') }}" class="card report-card h-100">
+      <div class="d-flex gap-3 align-items-start">
+        <span class="soft-ico green">{{ icon('table', 22) }}</span>
+        <div><h2>{{ _('Month-wise summary') }}</h2>
+          <p>{{ _('Department-wise and pillar-wise kaizen counts for the year, with totals, HD, target and % achieved. Excel (.xlsx).') }}</p></div>
+      </div>
+      <div class="rc-foot">
+        <select class="form-select w-auto" name="fy" aria-label="{{ _('Financial year for summary') }}">
+          {% for fy in fys %}<option value="{{ fy }}" {{ 'selected' if fy == default_fy }}>{{ _('FY') }} {{ fy_label(fy) }}</option>{% endfor %}
+        </select>
+        <button class="btn btn-success">{{ icon('download', 16) }} {{ _('Download summary') }}</button>
+      </div>
+    </form>
+  </div>
+  <div class="col-12 col-lg-6">
+    <form method="get" action="{{ url_for('reports.dashboard_pdf') }}" target="_blank" class="card report-card h-100">
+      <div class="d-flex gap-3 align-items-start">
+        <span class="soft-ico red">{{ icon('file', 22) }}</span>
+        <div><h2>{{ _('Dashboard as PDF') }}</h2>
+          <p>{{ _('Opens a print-ready dashboard in a new tab. In the print window choose “Save as PDF”.') }}</p></div>
+      </div>
+      <div class="rc-foot">
+        <select class="form-select w-auto" name="fy" aria-label="{{ _('Financial year for PDF') }}">
+          {% for fy in fys %}<option value="{{ fy }}" {{ 'selected' if fy == default_fy }}>{{ _('FY') }} {{ fy_label(fy) }}</option>{% endfor %}
+        </select>
+        <button class="btn btn-outline-success">{{ icon('chart', 16) }} {{ _('Open dashboard PDF') }}</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<form method="get" action="{{ url_for('reports.register_xlsx') }}" class="card report-card">
+  <div class="d-flex gap-3 align-items-start">
+    <span class="soft-ico">{{ icon('list', 22) }}</span>
+    <div><h2>{{ _('Kaizen register') }}</h2>
+      <p>{{ _('Same column layout as the “Kaizen all department” sheet, with company header. Narrow it down with the filters below, or leave them blank for everything.') }}</p></div>
+  </div>
+  {% include "_filters.html" %}
+  <div class="rc-foot">
+    <button class="btn btn-success btn-lg">{{ icon('download', 18) }} {{ _('Download register (.xlsx)') }}</button>
+    <button type="reset" class="btn btn-link">{{ _('Reset filters') }}</button>
+  </div>
+</form>
+{% endblock %}

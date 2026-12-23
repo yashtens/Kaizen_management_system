@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="{{ html_lang }}" data-lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <meta name="theme-color" content="#ffffff">
+  <title>{% block title %}{{ app_name }}{% endblock %} – AFPL</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/apple-touch-icon.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  {% block head %}{% endblock %}
+</head>
+{% from "_icons.html" import icon %}
+{% set ep = request.endpoint or '' %}
+<body class="{% block body_class %}{% endblock %}{{ ' has-shell' if g.user }}"
+      {% if g.user %}data-search-url="{{ url_for('kaizens.kaizen_search') }}" data-kaizen-url="{{ url_for('kaizens.view', kid=0) }}"{% endif %}>
+{% if g.user %}
+{% set initials = (g.user.name.split()|map('first')|list)[:2]|join|upper %}
+<script>try { if (localStorage.getItem('afplSidebarMini') === '1') document.body.classList.add('sidebar-mini'); } catch (e) {}</script>
+<a class="skip-link" href="#main">{{ _('Skip to content') }}</a>
+<div class="app-shell">
+  <!-- ======================= Sidebar ======================= -->
+  <aside class="sidebar offcanvas-lg offcanvas-start d-print-none" tabindex="-1" id="sidebar" aria-label="{{ _('Main menu') }}">
+    <div class="sidebar-brand">
+      <a href="{{ url_for('home.index') }}" class="brand-link">
+        <img class="brand-logo-img" src="{{ url_for('static', filename='img/aakar-emblem.png') }}" alt="" width="58" height="30">
+        <span class="brand-text"><b>{{ _('AFPL Kaizen') }}</b><small>{{ company }}</small></span>
+      </a>
+      <button type="button" class="btn-icon d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="{{ _('Close menu') }}">{{ icon('x') }}</button>
+    </div>
+    <div class="sidebar-cta">
+      <a href="{{ url_for('kaizens.new') }}" class="btn btn-accent w-100 {{ 'active' if ep == 'kaizens.new' }}" title="{{ _('Add new kaizen') }}">
+        {{ icon('plus', 18) }}<span class="nav-text">{{ _('New kaizen') }}</span></a>
+    </div>
+    <nav class="sidebar-nav">
+      {% macro navlink(endpoint, active, ico, text, badge=0, badge_title='') -%}
+        <a class="nav-link {{ 'active' if active }}" href="{{ url_for(endpoint) }}" title="{{ text }}" {% if active %}aria-current="page"{% endif %}>
+          {{ icon(ico, 19) }}<span class="nav-text">{{ text }}</span>
+          {% if badge %}<span class="nav-badge" title="{{ badge_title }}">{{ badge }}</span>{% endif %}
+        </a>
+      {%- endmacro %}
+      <div class="nav-group">{{ _('Workspace') }}</div>
+      {{ navlink('home.index', ep == 'home.index', 'home', _('Home')) }}
+      {{ navlink('kaizens.my', ep == 'kaizens.my', 'list', _('My Kaizens')) }}
+      {% if g.user.role == 'employee' %}{{ navlink('imports.index', ep.startswith('imports'), 'upload', _('Import Excel')) }}{% endif %}
+      {% if user_is_approver %}{{ navlink('approvals.queue', ep.startswith('approvals'), 'check', _('Approvals'), pending_count, _('Waiting for your approval')) }}{% endif %}
+      <div class="nav-group">{{ _('Insights') }}</div>
+      {{ navlink('register.index', ep == 'register.index', 'table', _('Register')) }}
+      {{ navlink('dashboard.index', ep == 'dashboard.index', 'chart', _('Dashboard')) }}
+      {% if user_can_download %}{{ navlink('reports.index', ep.startswith('reports'), 'download', _('Reports')) }}{% endif %}
+      {% if user_is_manager %}
+      <div class="nav-group">{{ _('Administration') }}</div>
+      {# Logins have their own menu item; the pages still live in Settings. #}
+      {% set login_eps = ('settings.users', 'settings.user_new', 'settings.user_edit', 'settings.users_import', 'settings.signups', 'settings.password_requests') %}
+      {{ navlink('settings.index', ep.startswith('settings') and ep not in login_eps, 'settings', _('Settings')) }}
+      {{ navlink('settings.users', ep in login_eps, 'user-cog', _('Logins'), signup_count, _('Sign-ups waiting for approval')) }}
+      {% if g.user.role == 'admin' %}{{ navlink('imports.index', ep.startswith('imports'), 'upload', _('Import Excel')) }}
+      {{ navlink('audit.index', ep == 'audit.index', 'shield', _('Audit Log')) }}{% endif %}
+      {% endif %}
+    </nav>
+    <div class="sidebar-foot">
+      <button type="button" class="btn-icon sidebar-mini-toggle d-none d-lg-inline-flex" id="sidebarMini" aria-label="{{ _('Collapse menu') }}" title="{{ _('Collapse / expand menu') }}">{{ icon('collapse') }}</button>
+      <span class="nav-text small">{{ _('Small changes. Big improvements.') }}</span>
+    </div>
+  </aside>
+
+  <div class="app-main">
+    <!-- ======================= Top bar ======================= -->
+    <header class="topbar d-print-none">
+      <button type="button" class="btn-icon d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar" aria-label="{{ _('Open menu') }}">{{ icon('menu', 22) }}</button>
+      <button type="button" class="search-trigger" id="searchOpen" aria-haspopup="dialog">
+        {{ icon('search', 17) }}<span class="search-ph">{{ _('Search kaizen no., part, idea or page…') }}</span><kbd class="d-none d-md-inline">Ctrl K</kbd>
+      </button>
+      <div class="topbar-right">
+        {% if user_is_approver %}
+        <a class="btn-icon position-relative" href="{{ url_for('approvals.queue') }}" title="{{ _('{n} waiting for approval', n=pending_count) }}" aria-label="{{ _('Approvals: {n} waiting', n=pending_count) }}">
+          {{ icon('bell', 20) }}{% if pending_count %}<span class="dot-badge">{{ pending_count if pending_count < 100 else '99+' }}</span>{% endif %}
+        </a>
+        {% endif %}
+        <div class="dropdown">
+          <button class="user-chip" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <span class="avatar" aria-hidden="true">{{ initials }}</span>
+            <span class="user-meta d-none d-sm-flex"><b>{{ g.user.name }}</b><small>{{ role_label(g.user.role) }}</small></span>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end shadow-lg user-menu">
+            <li class="px-3 py-2">
+              <div class="fw-semibold">{{ g.user.name }}</div>
+              <div class="small text-muted">{{ g.user.emp_code }} · {{ role_label(g.user.role) }}{% if g.user.cell_name %} · {{ g.user.cell_name }}{% endif %}</div>
+            </li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="{{ url_for('kaizens.my') }}">{{ icon('list', 16) }} {{ _('My Kaizens') }}</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('auth.change_password') }}">{{ icon('key', 16) }} {{ _('Change password') }}</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><h6 class="dropdown-header">{{ icon('globe', 15) }} {{ _('Language / भाषा') }}</h6></li>
+            {% for code, native in lang_choices %}
+            <li><a class="dropdown-item lang-item {{ 'active' if code == lang }}"
+                   href="{{ url_for('auth.set_language', lang=code, next=request.full_path) }}">
+              <span class="lang-tick">{{ '✓' if code == lang else '' }}</span> {{ native }}</a></li>
+            {% endfor %}
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item text-danger" href="{{ url_for('auth.logout') }}">{{ icon('logout', 16) }} {{ _('Log out') }}</a></li>
+          </ul>
+        </div>
+      </div>
+    </header>
+{% endif %}
+
+<main id="main" class="{{ 'app-content' if g.user }} {% block main_class %}{% if not g.user %}container-lg py-3{% endif %}{% endblock %}">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div class="toast-stack d-print-none" aria-live="polite">
+    {% for cat, msg in messages %}
+      <div class="alert alert-{{ cat }} alert-dismissible fade show app-toast" role="{{ 'alert' if cat in ('danger', 'warning') else 'status' }}"
+           data-autohide="{{ '0' if cat in ('danger', 'warning') else '1' }}">
+        <span class="toast-ico" aria-hidden="true">{{ icon({'danger': 'alert', 'warning': 'warn', 'info': 'info'}.get(cat, 'check'), 18) }}</span>
+        <span class="toast-msg">{{ msg }}</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="{{ _('Close') }}"></button>
+      </div>
+    {% endfor %}
+    </div>
+    {% endif %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+
+{% if g.user %}
+  </div><!-- /app-main -->
+</div><!-- /app-shell -->
+
+<!-- Global search (Ctrl+K) -->
+<div class="modal fade" id="searchModal" tabindex="-1" aria-labelledby="searchLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable search-dialog">
+    <div class="modal-content">
+      <div class="search-box">
+        {{ icon('search', 20) }}
+        <label for="searchInput" id="searchLabel" class="visually-hidden">{{ _('Search') }}</label>
+        <input id="searchInput" type="search" autocomplete="off" placeholder="{{ _('Type a kaizen no., part, idea or page name…') }}"
+               role="combobox" aria-expanded="true" aria-controls="searchResults" aria-autocomplete="list">
+        <kbd>Esc</kbd>
+      </div>
+      <div class="modal-body p-2">
+        <ul class="search-results" id="searchResults" role="listbox"></ul>
+        <div class="search-hint small text-muted px-2 pb-1">{{ _('↑ ↓ to move · Enter to open · searches approved kaizens') }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<script>
+  // Screen texts for the browser scripts, in the language chosen at login.
+  window.AFPL_LANG = "{{ lang }}";
+  window.AFPL_T = {{ js_strings|tojson }};
+</script>
+<script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{# Voice typing: every field marked data-voice gets a microphone (static/js/voice.js). #}
+{% if voice_typing_on() %}<script src="{{ url_for('static', filename='js/voice.js') }}"></script>{% endif %}
+{% if g.user %}
+<script>
+  // Auto-logout in the browser too, after {{ idle_minutes }} minutes without typing/clicking.
+  AFPL.startIdleLogout({{ idle_minutes }}, "{{ url_for('auth.logout', idle=1) }}");
+</script>
+{% endif %}
+{% block scripts %}{% endblock %}
+</body>
+</html>

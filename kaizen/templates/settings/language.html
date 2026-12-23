@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header with context %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ _('Language / भाषा') }}{% endblock %}
+{% block content %}
+{{ page_header(_('Language / भाषा'),
+   _('Choose the language the portal opens in. Every employee can still pick English or Hindi on the login page, and change it later from their name menu.'),
+   crumbs=[(_('Settings'), url_for('settings.index'))]) }}
+
+<div class="row g-3">
+<div class="col-lg-7">
+<form method="post" class="card card-body">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h2 class="form-section">{{ _('Default language') }}</h2>
+  <div class="d-flex flex-column gap-2 mb-3">
+    {% for code, native in lang_choices %}
+    <label class="form-check lang-row">
+      <input class="form-check-input" type="radio" name="default_language" value="{{ code }}"
+             {{ 'checked' if code == default_language }}>
+      <span class="form-check-label" lang="{{ LANGUAGES[code].html }}">
+        <b>{{ native }}</b>
+        <small class="d-block text-muted">{{ _('{n} user(s) are using this language', n=counts.get(code, 0)) }}</small>
+      </span>
+    </label>
+    {% endfor %}
+  </div>
+  {% if not_set %}
+  <div class="small text-muted mb-3">{{ _('{n} user(s) have not chosen a language yet. They will get the default.', n=not_set) }}</div>
+  {% endif %}
+  <div class="form-check form-switch mb-3">
+    <input class="form-check-input" type="checkbox" role="switch" name="apply_all" value="1" id="apply_all">
+    <label class="form-check-label" for="apply_all">{{ _('Also change the language of every existing user now') }}</label>
+  </div>
+  <div><button class="btn btn-primary btn-lg">{{ icon('check', 18) }} {{ _('Save') }}</button></div>
+</form>
+
+<form method="post" class="card card-body mt-3" id="voice">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="form" value="voice">
+  <h2 class="form-section">{{ _('Voice typing (speak instead of typing)') }}</h2>
+  <p class="small text-muted">{{ _('Shows a microphone in the long text boxes of the kaizen form, so employees who find writing difficult can speak in English, Hindi or Marathi.') }}</p>
+  <div class="form-check form-switch mb-3">
+    <input class="form-check-input" type="checkbox" role="switch" name="voice_typing" value="1" id="voice_typing" {{ 'checked' if voice_on }}>
+    <label class="form-check-label" for="voice_typing">{{ _('Show the microphone on the kaizen form') }}</label>
+  </div>
+  <ul class="small mb-3 ps-3">
+    <li>{{ _('Works in Google Chrome and Microsoft Edge. The computer or phone needs internet and a microphone.') }}</li>
+    <li>{{ _('The spoken words are sent to Google (Chrome) or Microsoft (Edge) to turn them into text. Ask employees not to speak customer names, prices or drawing details.') }}</li>
+    <li>{{ _('On http:// addresses the browser blocks the microphone. Each computer or phone must be set up once – see “Voice typing” in docs/SETUP_GUIDE.md.') }}</li>
+  </ul>
+  <div><button class="btn btn-primary">{{ icon('check', 18) }} {{ _('Save') }}</button></div>
+</form>
+</div>
+
+<div class="col-lg-5">
+<div class="card card-body small h-100">
+  <div class="d-flex gap-2 align-items-center mb-2">
+    <span class="soft-ico navy">{{ icon('globe', 20) }}</span>
+    <h2 class="h6 fw-bold mb-0">{{ _('How the language is decided') }}</h2>
+  </div>
+  <ol class="mb-0 ps-3">
+    <li>{{ _('What the employee picked on the login page.') }}</li>
+    <li>{{ _('The language saved on their account (from the last login).') }}</li>
+    <li>{{ _('This default.') }}</li>
+  </ol>
+  <hr>
+  <p class="mb-1">{{ _('Names you type yourself – departments, pillars, themes, part names, kaizen text – are shown exactly as they were entered. They are not translated.') }}</p>
+  <p class="mb-0 text-muted">{{ _('To correct a Hindi word, edit kaizen/translations/hi.json and restart the server.') }}</p>
+</div>
+</div>
+</div>
+{% endblock %}

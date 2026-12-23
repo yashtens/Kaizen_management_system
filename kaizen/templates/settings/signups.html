@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Sign-up requests') }}{% endblock %}
+{% from "_macros.html" import page_header with context %}
+{% block content %}
+{{ page_header(_('Sign-up requests'), _('Self sign-up is closed: only Admin gives logins (Settings > Users). Requests made before it closed are listed here. Approving one gives a HOD login for the chosen department.'),
+   crumbs=[(_('Settings'), url_for('settings.index'))], count=rows|length) }}
+<div class="card table-card">
+<div class="table-responsive">
+<table class="table align-middle mb-0">
+  <thead class="table-light"><tr><th>{{ _('Date') }}</th><th>{{ _('Emp code') }}</th><th>{{ _('Name') }}</th><th>{{ _('Department') }}</th><th></th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td class="small">{{ r.created_at }}</td><td>{{ r.emp_code }}</td><td>{{ r.name }}</td>
+      <td>
+        <form method="post" class="d-flex gap-2 flex-wrap" id="ap{{ r.id }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="id" value="{{ r.id }}"><input type="hidden" name="op" value="approve">
+          <select class="form-select form-select-sm w-auto" name="cell_id" aria-label="{{ _('Department for {name}', name=r.name) }}">
+            {% for c in cells %}<option value="{{ c.id }}" {{ 'selected' if c.id == r.cell_id }}>{{ c.name }}</option>{% endfor %}
+          </select>
+        </form>
+      </td>
+      <td class="text-nowrap">
+        <button class="btn btn-sm btn-success" form="ap{{ r.id }}">{{ _('Approve') }}</button>
+        <form method="post" class="d-inline" data-confirm="{{ _('Reject and remove the sign-up of {name} ({code})?', name=r.name, code=r.emp_code) }}" data-confirm-ok="{{ _('Reject') }}" data-confirm-tone="danger">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="id" value="{{ r.id }}"><input type="hidden" name="op" value="reject">
+          <button class="btn btn-sm btn-outline-danger">{{ _('Reject') }}</button>
+        </form>
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5" class="text-muted text-center py-3">{{ _('No sign-ups waiting.') }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+</div>
+
+<h2 class="h6 mt-4">{{ _('HODs who signed up themselves') }}</h2>
+<p class="small text-muted">{{ _('These logins work at once and can approve their department\'s kaizens (step 1). Check each one; open the user to change the role or deactivate the login.') }}</p>
+<div class="card table-card">
+<div class="table-responsive">
+<table class="table align-middle mb-0">
+  <thead class="table-light"><tr><th>{{ _('Date') }}</th><th>{{ _('Emp code') }}</th><th>{{ _('Name') }}</th><th>{{ _('Department') }}</th><th>{{ _('Role') }}</th><th></th></tr></thead>
+  <tbody>
+  {% for r in hod_rows %}
+    <tr class="{{ 'text-muted' if not r.active }}">
+      <td class="small">{{ r.created_at }}</td><td>{{ r.emp_code }}</td><td>{{ r.name }}</td><td>{{ r.cell_name or '–' }}</td>
+      <td>{{ _(ROLE_LABELS[r.role]) }}{% if not r.active %} · {{ _('Inactive') }}{% endif %}</td>
+      <td class="text-nowrap"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('settings.user_edit', uid=r.id) }}">{{ _('Open') }}</a></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="text-muted text-center py-3">{{ _('No HOD sign-ups yet.') }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+</div>
+{% endblock %}

@@ -1,0 +1,306 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ _('Dashboard') }}{% endblock %}
+{% block main_class %}container-fluid dashboard dash-loading {{ 'print-mode' if print_mode }}{% endblock %}
+{% macro chart_card(id, title, subtitle='', wide=false, hint='') -%}
+  <div class="{{ 'col-12' if wide else 'col-12 col-xl-6' }} chart-col">
+    <div class="card h-100 chart-card">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <div>
+            <h2 class="chart-title">{{ title }}</h2>
+            {% if subtitle %}<div class="chart-sub" id="s_{{ id }}">{{ subtitle }}</div>{% endif %}
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-secondary d-print-none js-toggle-table text-nowrap" data-chart="{{ id }}"
+                  aria-expanded="false">{{ _('View data') }}</button>
+        </div>
+        <div class="chart-takeaway" id="w_{{ id }}" hidden></div>
+        <div class="chart-box"><canvas id="c_{{ id }}" role="img" aria-label="{{ title }}"></canvas></div>
+        <div class="chart-empty text-muted small text-center d-none" id="e_{{ id }}">{{ _('No data for these filters.') }}</div>
+        <div class="table-responsive chart-table d-none" id="t_{{ id }}"></div>
+        {% if hint %}<div class="chart-hint d-print-none">{{ hint }}</div>{% endif %}
+      </div>
+    </div>
+  </div>
+{%- endmacro %}
+{% macro html_card(id, title, subtitle='', wide=true, hint='') -%}
+  <div class="{{ 'col-12' if wide else 'col-12 col-xl-6' }} chart-col">
+    <div class="card h-100 chart-card">
+      <div class="card-body">
+        <h2 class="chart-title">{{ title }}</h2>
+        {% if subtitle %}<div class="chart-sub">{{ subtitle }}</div>{% endif %}
+        <div class="table-responsive html-visual mt-2" id="h_{{ id }}"><div class="text-muted small py-3">{{ _('Loading…') }}</div></div>
+        {% if hint %}<div class="chart-hint d-print-none">{{ hint }}</div>{% endif %}
+      </div>
+    </div>
+  </div>
+{%- endmacro %}
+{# Overview visual: a 3-per-row card (Power BI style one-screen overview) #}
+{% macro ov_card(id, title, subtitle='', hint='', kind='chart', empty='', wide=false) -%}
+  <div class="{{ 'col-12' if wide else 'col-12 col-lg-6 col-xxl-4' }} chart-col">
+    <div class="card h-100 chart-card ov-card">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start gap-2">
+          <div>
+            <h2 class="chart-title">{{ title }}</h2>
+            {% if subtitle %}<div class="chart-sub">{{ subtitle }}</div>{% endif %}
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-secondary d-print-none js-toggle-table text-nowrap" data-chart="{{ id }}"
+                  aria-expanded="false">{{ _('View data') }}</button>
+        </div>
+        <div class="chart-takeaway" id="w_{{ id }}" hidden></div>
+        {% if kind == 'tree' %}
+          <div class="dpm-wrap table-responsive mt-2" id="c_{{ id }}" role="region" aria-label="{{ title }}" tabindex="0"></div>
+        {% else %}
+          <div class="chart-box ov-box"><canvas id="c_{{ id }}" role="img" aria-label="{{ title }}"></canvas></div>
+        {% endif %}
+        <div class="chart-empty text-muted small text-center d-none" id="e_{{ id }}">{{ empty or _('No data for these filters.') }}</div>
+        <div class="table-responsive chart-table d-none" id="t_{{ id }}"></div>
+        {% if hint %}<div class="chart-hint d-print-none">{{ hint }}</div>{% endif %}
+      </div>
+    </div>
+  </div>
+{%- endmacro %}
+{% set CLICK_HINT = _('Tip: click a bar to filter the whole dashboard') %}
+
+{% block content %}
+{% if print_mode %}
+<div class="print-header mb-2">
+  <h1 class="h4 mb-0">{{ company }} – {{ _('Kaizen Dashboard') }}</h1>
+  <div class="small text-muted" id="printPeriod"></div>
+</div>
+{% else %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 dash-head">
+  <div class="min-w-0">
+    <div class="d-flex align-items-center gap-2">
+      <h1 class="h4 mb-0">{{ _('Kaizen Dashboard') }}</h1>
+      <span class="live-badge" id="liveBadge" role="status" aria-live="polite"><span class="live-dot"></span><span id="liveText">{{ _('Connecting…') }}</span></span>
+    </div>
+    <p class="page-sub mb-0">{{ _('How the plant is doing on kaizen, in simple numbers. Every number and chart here comes from approved kaizens in the portal.') }}</p>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <span class="small text-muted" id="lastUpdated"></span>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="refreshBtn" title="{{ _('Refresh now') }}">{{ icon('refresh', 15) }} {{ _('Refresh') }}</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="tvBtn" title="{{ _('Full-screen view for a shop-floor TV; pages change every 30 seconds') }}">{{ _('TV mode') }}</button>
+    {% if user_can_download %}
+    <a class="btn btn-sm btn-outline-success" id="pdfLink" title="{{ _('Dashboard as PDF') }}" target="_blank"
+       href="{{ url_for('reports.dashboard_pdf', **f) }}">{{ icon('download', 15) }} PDF</a>
+    {% endif %}
+  </div>
+</div>
+
+<!-- First-time tips (hidden for good once closed) -->
+<div class="dash-help mb-2" id="dashHelp" hidden>
+  <div class="dh-title">{{ icon('help', 18) }} {{ _('How to use this dashboard') }}</div>
+  <ol class="dh-steps">
+    <li><span class="dh-no">1</span>{{ _('Pick the year, months or department in the boxes below.') }}</li>
+    <li><span class="dh-no">2</span>{{ _('Click any bar, slice, bubble or box – the whole page then shows only that.') }}</li>
+    <li><span class="dh-no">3</span>{{ _('Click × on a grey chip, or Reset, to see everything again.') }}</li>
+    <li><span class="dh-no">4</span>{{ _('“View data” under a chart shows the exact numbers as a table.') }}</li>
+  </ol>
+  <button type="button" class="btn-close" id="dashHelpClose" aria-label="{{ _('Hide these tips') }}" title="{{ _('Hide these tips') }}"></button>
+</div>
+
+<!-- Slicers: change any box and every visual updates at once -->
+<form method="get" class="card card-body mb-2 filter-card dash-slicers" id="dashFilters">
+  <div class="row g-2 align-items-end">
+    <div class="col-6 col-md-3 col-xl">
+      <label class="form-label small mb-0" for="fy">{{ _('Financial year') }}</label>
+      <select class="form-select form-select-sm" id="fy" name="fy">
+        {% for fy in fys %}<option value="{{ fy }}" {{ 'selected' if f.fy == fy }}>{{ _('FY') }} {{ fy_label(fy) }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-3 col-xl">
+      <label class="form-label small mb-0" for="from">{{ _('From month') }}</label>
+      <select class="form-select form-select-sm" id="from" name="from">
+        {% for m in months %}<option value="{{ m }}" {{ 'selected' if f['from'] == m }}>{{ month_label(m) }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-3 col-xl">
+      <label class="form-label small mb-0" for="to">{{ _('To month') }}</label>
+      <select class="form-select form-select-sm" id="to" name="to">
+        {% for m in months %}<option value="{{ m }}" {{ 'selected' if f.to == m }}>{{ month_label(m) }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-3 col-xl">
+      <label class="form-label small mb-0" for="cell">{{ _('Department') }}</label>
+      <select class="form-select form-select-sm" id="cell" name="cell">
+        <option value="">{{ _('All departments') }}</option>
+        {% for c in cells if c.active or f.cell == c.id|string %}<option value="{{ c.id }}" {{ 'selected' if f.cell == c.id|string }}>{{ c.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-3 col-xl">
+      <label class="form-label small mb-0" for="pillar">{{ _('Pillar') }}</label>
+      <select class="form-select form-select-sm" id="pillar" name="pillar">
+        <option value="">{{ _('All pillars') }}</option>
+        {% for p in pillars if p.active or f.pillar == p.id|string %}<option value="{{ p.id }}" {{ 'selected' if f.pillar == p.id|string }}>{{ p.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-3 col-xl">
+      <label class="form-label small mb-0" for="theme">{{ _('Theme') }}</label>
+      <select class="form-select form-select-sm" id="theme" name="theme">
+        <option value="">{{ _('All themes') }}</option>
+        {% for t in themes if t.active or f.theme == t.id|string %}<option value="{{ t.id }}" {{ 'selected' if f.theme == t.id|string }}>{{ t.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-3 col-xl">
+      <label class="form-label small mb-0" for="letter">{{ _('P/Q/C/D/S/M') }}</label>
+      <select class="form-select form-select-sm" id="letter" name="letter">
+        <option value="">{{ _('All') }}</option>
+        {% for l, label in letters %}<option value="{{ l }}" {{ 'selected' if f.letter == l }}>{{ l }} – {{ _(label) }}</option>{% endfor %}
+      </select>
+    </div>
+    <input type="hidden" id="who" name="who" value="{{ f.who }}">
+    <div class="col-6 col-md-3 col-xl-auto d-flex gap-2">
+      <button class="btn btn-sm btn-primary flex-grow-1 js-noscript-apply">{{ _('Apply') }}</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary flex-grow-1" id="resetBtn">{{ _('Reset') }}</button>
+    </div>
+  </div>
+</form>
+<!-- Active filters (click × to remove) + drill-through to the register -->
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2 small" id="chipBar">
+  <span class="text-muted">{{ _('Showing:') }}</span><span id="chips" class="d-flex flex-wrap gap-1"></span>
+  <a class="ms-auto" id="drillLink" href="{{ url_for('register.index') }}">{{ _('Open these kaizens in Register →') }}</a>
+</div>
+
+<!-- Department buttons: one click filters the whole dashboard, click again (or "All") to clear -->
+<div class="card dept-slicer mb-2" id="deptSlicer">
+  <div class="dept-slicer-head">{{ _('Department') }} <span class="text-muted fw-normal">· {{ _('click a button to see only that department') }}</span></div>
+  <div class="dept-tiles" role="group" aria-label="{{ _('Department') }}">
+    <button type="button" class="dept-tile" data-cell="" aria-pressed="false">{{ _('All departments') }}</button>
+    {% for c in cells if c.active or f.cell == c.id|string %}
+    <button type="button" class="dept-tile" data-cell="{{ c.id }}" aria-pressed="false">{{ c.name }}</button>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- KPI cards: big number first, then what it means -->
+<div class="row g-2 mb-3 kpi-row">
+  {% for key, label, ico, help in [
+      ('total', _('Approved kaizens'), 'bulb', _('Kaizens approved in the selected months. The small line compares with the same months last year.')),
+      ('this_month', _('This month'), 'calendar', _('Kaizens approved in the current month, compared with this month’s target.')),
+      ('achieved', _('Target achieved'), 'trend', _('Kaizens + HD implemented, as a share of the target for all selected months (the whole year if nothing is selected).')),
+      ('hd_impl', _('HD implemented (Nos.)'), 'layers', _('Horizontal deployment: the same good idea copied to other machines, parts or cells.')),
+      ('mp', _('MP-worthy'), 'trophy', _('Model Point: kaizens good enough to show as an example. The small line shows how many were sent to DM.')),
+      ('saved', _('Cost saved / year'), 'rupee', _('Money the approved kaizens save every year, as written on the kaizen sheets. The small line shows the money spent.')),
+      ('implementers', _('Implementers'), 'users', _('How many different people implemented the kaizens.')),
+      ('pending', _('Waiting for approval'), 'clock', _('Kaizens sent for approval and not approved yet (from any month).'))] %}
+  <div class="col-6 col-md-3 kpi-col">
+    <div class="card stat-card kpi-hero kpi-c{{ loop.index }} h-100"><div class="card-body">
+      <div class="kpi-top">
+        <span class="kpi-ico" aria-hidden="true">{{ icon(ico, 18) }}</span>
+        <button type="button" class="kpi-help d-print-none" data-bs-toggle="tooltip" data-bs-placement="bottom"
+                title="{{ help }}" aria-label="{{ _('What is this?') }} {{ help }}">{{ icon('info', 15) }}</button>
+      </div>
+      <div class="stat-value" id="k_{{ key }}">–</div>
+      <div class="stat-label" id="kl_{{ key }}">{{ label }}</div>
+      <div class="stat-sub" id="ks_{{ key }}"></div>
+    </div></div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- The numbers in plain words (written by dashboard.js from the same data) -->
+<section class="card insights-card mb-3" aria-labelledby="insTitle">
+  <div class="card-body">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+      <h2 class="chart-title d-flex align-items-center gap-2" id="insTitle"><span class="ins-head-ico" aria-hidden="true">{{ icon('bulb', 17) }}</span>{{ _('What the numbers say') }}</h2>
+      <span class="verdict" id="verdict" hidden></span>
+    </div>
+    <ul class="insights" id="insights" aria-live="polite"><li class="text-muted">{{ _('Loading…') }}</li></ul>
+  </div>
+</section>
+
+<!-- Report pages -->
+{% if not print_mode %}
+<nav class="dash-tabs mb-3" role="tablist" aria-label="{{ _('Dashboard pages') }}">
+  {% for pid, ptitle, pico in [('overview', _('Overview'), 'dashboard'), ('departments', _('Departments'), 'factory'),
+                               ('categories', _('Pillars & themes'), 'layers'), ('savings', _('Savings & improvement'), 'rupee'),
+                               ('people', _('People & approvals'), 'users')] %}
+  <button type="button" role="tab" class="dash-tab" data-page="{{ pid }}" id="tab_{{ pid }}" aria-controls="page_{{ pid }}">{{ icon(pico, 16) }} {{ ptitle }}</button>
+  {% endfor %}
+</nav>
+{% endif %}
+
+<section class="dash-page" id="page_overview" data-title="{{ _('Overview') }}" role="tabpanel">
+  {% if print_mode %}<h2 class="dash-page-title">{{ _('Overview') }}</h2>{% endif %}
+  <p class="page-intro">{{ _('The big picture: are we on target, and which departments and pillars do the most kaizens.') }}</p>
+  <div class="row g-3">
+    {{ ov_card('gauge', _('Are we on target?'), _('Kaizen + HD done, against the target of the months so far')) }}
+    {{ ov_card('dept_total', _('Kaizens by department'), _('Approved kaizens, most first'), CLICK_HINT) }}
+    {{ ov_card('pillar_share', _('Kaizens by pillar'), _('Share of approved kaizens'), _('Tip: click a slice to filter by pillar')) }}
+    {{ ov_card('dept_pillar', _('Kaizens by department and pillar'), _('Top 10 departments · each colour is one pillar'), CLICK_HINT) }}
+    {{ ov_card('cost_share', _('Cost saved / year by department'), _('Share of the total money saved'), _('Tip: click a slice to filter by department'), 'chart', _('No cost saved entered yet for these filters.')) }}
+    {{ ov_card('pillar_trend', _('Kaizens month-wise by pillar'), _('Stacked: the top edge is the month total'), _('Tip: click a month to look at that month only')) }}
+    {{ ov_card('dept_tree', _('Which pillars each department works on'), _('Each circle = kaizens of one department in one pillar · bigger circle = more kaizens'), _('Tip: click a circle, a department or a pillar to filter the whole dashboard'), 'tree', wide=true) }}
+    {{ chart_card('target', _('Kaizen + HD vs monthly target'), _('Coloured bar: kaizens + HD done · pale bar: target · % of target above each month that has started'), true, _('Tip: click a month to look at that month only')) }}
+    {{ chart_card('cumulative', _('Cumulative progress vs cumulative target'), _('Running total from the first selected month')) }}
+    {{ html_card('latest', _('Latest approved kaizens'), _('Live feed – newest first'), false) }}
+  </div>
+</section>
+
+<section class="dash-page" id="page_departments" data-title="{{ _('Departments') }}" role="tabpanel">
+  {% if print_mode %}<h2 class="dash-page-title">{{ _('Departments') }}</h2>{% endif %}
+  <p class="page-intro">{{ _('Compare departments: who is ahead, who needs support, and how much each one saves.') }}</p>
+  <div class="row g-3">
+    {{ html_card('scorecard', _('Department scorecard'), _('Click a column heading to sort · click a row to filter by that department'), true) }}
+    {{ chart_card('dept_bubble', _('Departments: kaizens and money saved'), _('Each bubble is a department · further right = more kaizens · higher = more money saved · bigger bubble = more people'), true, _('Tip: click a bubble to filter by that department')) }}
+    {{ html_card('heatmap', _('Kaizens per department per month'), _('Darker = more kaizens · click a department or month to filter'), true) }}
+    {{ chart_card('by_dept', _('Kaizens month-wise by department'), '', false, _('Tip: click a coloured segment to filter by that department')) }}
+    {{ chart_card('hd_dept', _('HD applicable vs implemented by department'), '', false, CLICK_HINT) }}
+  </div>
+</section>
+
+<section class="dash-page" id="page_categories" data-title="{{ _('Pillars & themes') }}" role="tabpanel">
+  {% if print_mode %}<h2 class="dash-page-title">{{ _('Pillars & themes') }}</h2>{% endif %}
+  <p class="page-intro">{{ _('What kind of improvements we make: pillars, themes and the P/Q/C/D/S/M results.') }}</p>
+  <div class="row g-3">
+    {{ chart_card('by_pillar', _('Kaizens month-wise by pillar'), '', false, _('Tip: click a coloured segment to filter by that pillar')) }}
+    {{ chart_card('pqcdsm', _('Which results the kaizens improve (P/Q/C/D/S/M)'), _('Spider chart: the further out a point, the more kaizens · one kaizen can count in more than one letter'), false, _('Tip: click a point to filter')) }}
+    {{ chart_card('themes', _('Theme-wise count (top 10)'), '', false, CLICK_HINT) }}
+    {{ chart_card('mp_funnel', _('Model Point (MP) funnel'), _('From approved kaizens to MP forwarded to DM')) }}
+  </div>
+</section>
+
+<section class="dash-page" id="page_savings" data-title="{{ _('Savings & improvement') }}" role="tabpanel">
+  {% if print_mode %}<h2 class="dash-page-title">{{ _('Savings & improvement') }}</h2>{% endif %}
+  <p class="page-intro">{{ _('Money: what the kaizens cost, what they save every year, and how much the numbers improved.') }}</p>
+  <div class="row g-3">
+    {{ chart_card('cost', _('Cost incurred vs cost saved, month-wise (₹)'), '', true, _('Tip: click a month to look at that month only')) }}
+    {{ chart_card('cost_dept', _('Cost saved / year by department (top 10)'), '', false, CLICK_HINT) }}
+    {{ chart_card('improvement', _('Before → after improvement (median %)'), _('Higher is better for every metric · (n) = kaizens with both before and after values')) }}
+  </div>
+</section>
+
+<section class="dash-page" id="page_people" data-title="{{ _('People & approvals') }}" role="tabpanel">
+  {% if print_mode %}<h2 class="dash-page-title">{{ _('People & approvals') }}</h2>{% endif %}
+  <p class="page-intro">{{ _('People and speed: who does the most kaizens and how fast they are approved.') }}</p>
+  <div class="row g-3">
+    {{ chart_card('people', _('Top 10 implementers'), '', false, _('Tip: click a name to see only their kaizens')) }}
+    {{ chart_card('status', _('Status split'), _('All submitted kaizens in this period')) }}
+    {{ chart_card('ageing', _('Waiting for approval – how long'), _('Kaizens in Submitted status right now (any month)')) }}
+    {{ chart_card('turnaround', _('Average days from submit to approve'), _('Kaizens entered in the portal (imported ones not counted)')) }}
+  </div>
+</section>
+
+<p class="small text-muted mt-3">{{ _('Counts include approved kaizens only, except “Status split” and the approval charts.') }}
+  {% if not print_mode %}{{ _('The dashboard updates by itself within a few seconds of any change.') }}{% endif %}</p>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+<script>
+  AFPL.initDashboard({
+    dataUrl: "{{ url_for('dashboard.data') }}",
+    versionUrl: "{{ url_for('dashboard.version') }}",
+    pageUrl: "{{ url_for('dashboard.index') }}",
+    registerUrl: "{{ url_for('register.index') }}",
+    kaizenUrl: "{{ url_for('kaizens.view', kid=0) }}",
+    pdfUrl: "{{ url_for('reports.dashboard_pdf') if user_can_download else '' }}",
+    initialFilters: {{ f|tojson }},
+    printMode: {{ 'true' if print_mode else 'false' }}
+  });
+</script>
+{% endblock %}

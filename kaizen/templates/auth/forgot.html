@@ -1,0 +1,15 @@
+{% extends "auth/_layout.html" %}
+{% block title %}{{ _('Forgot password') }}{% endblock %}
+{% block auth_card %}
+<h1 class="login-title">{{ _('Forgot password') }}</h1>
+<p class="login-sub">{{ _('Enter your employee code. Admin will reset your password and give you a new one.') }}</p>
+<form method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label class="form-label" for="emp_code">{{ _('Employee code') }}</label>
+  <input class="form-control form-control-lg mb-3" id="emp_code" name="emp_code" required autofocus>
+  <label class="form-label" for="note">{{ _('Message for Admin (optional)') }}</label>
+  <input class="form-control mb-3" id="note" name="note" maxlength="300" placeholder="{{ _('e.g. mobile no. / department') }}"{{ ' data-voice' if voice_typing_on() }}>
+  <button class="btn btn-login btn-lg w-100">{{ _('Send request') }}</button>
+</form>
+<div class="text-center mt-3"><a class="login-link" href="{{ url_for('auth.login') }}">{{ _('Back to login') }}</a></div>
+{% endblock %}

@@ -1,0 +1,49 @@
+{# Shared filter boxes for Register and Reports. Needs: f, fys, months, cells, pillars, themes #}
+<div class="filter-grid">
+  <div class="fg-wide">
+    <input class="form-control" type="search" name="q" value="{{ f.q }}" placeholder="{{ _('Search kaizen no., part, idea…') }}" aria-label="{{ _('Search') }}">
+  </div>
+  <select class="form-select" name="fy" aria-label="{{ _('Financial year') }}" onchange="this.form.month && (this.form.month.value='')">
+    <option value="">{{ _('All FY') }}</option>
+    {% for fy in fys %}<option value="{{ fy }}" {{ 'selected' if f.fy == fy }}>{{ _('FY') }} {{ fy_label(fy) }}</option>{% endfor %}
+  </select>
+  <select class="form-select" name="month" aria-label="{{ _('Month') }}">
+    <option value="">{{ _('All months') }}</option>
+    {% for m in months %}<option value="{{ m }}" {{ 'selected' if f.month == m }}>{{ month_label(m) }}</option>{% endfor %}
+  </select>
+  <select class="form-select" name="cell" aria-label="{{ _('Cell') }}" {{ 'disabled' if locked_cell is defined and locked_cell is not none }}>
+    <option value="">{{ _('All cells') }}</option>
+    {% for c in cells %}<option value="{{ c.id }}" {{ 'selected' if f.cell == c.id|string }}>{{ c.name }}</option>{% endfor %}
+  </select>
+  <select class="form-select" name="pillar" aria-label="{{ _('Pillar') }}">
+    <option value="">{{ _('All pillars') }}</option>
+    {% for p in pillars %}<option value="{{ p.id }}" {{ 'selected' if f.pillar == p.id|string }}>{{ p.name }}</option>{% endfor %}
+  </select>
+  <select class="form-select" name="letter" aria-label="{{ _('P/Q/C/D/S/M') }}">
+    <option value="">{{ _('All P/Q/C/D/S/M') }}</option>
+    {% for l in PQCDSM %}<option value="{{ l }}" {{ 'selected' if f.letter == l }}>{{ l }} – {{ pq_label(l) }}</option>{% endfor %}
+  </select>
+  <select class="form-select" name="theme" aria-label="{{ _('Theme') }}">
+    <option value="">{{ _('All themes') }}</option>
+    {% for t in themes %}<option value="{{ t.id }}" {{ 'selected' if f.theme == t.id|string }}>{{ t.name }}</option>{% endfor %}
+  </select>
+  <input class="form-control" name="who" value="{{ f.who }}" placeholder="{{ _('Implemented by') }}" aria-label="{{ _('Implemented by') }}">
+  <select class="form-select" name="mp" aria-label="{{ _('MP worthy') }}">
+    <option value="">{{ _('MP: all') }}</option>
+    <option value="Yes" {{ 'selected' if f.mp == 'Yes' }}>{{ _('MP worthy: Yes') }}</option>
+    <option value="No" {{ 'selected' if f.mp == 'No' }}>{{ _('MP worthy: No') }}</option>
+  </select>
+  {% if user_is_approver %}
+  <select class="form-select" name="status" aria-label="{{ _('Status') }}">
+    {% for s in ['Approved', 'Submitted', 'Returned'] %}<option value="{{ s }}" {{ 'selected' if f.status == s }}>{{ status_label(s) }}</option>{% endfor %}
+    <option value="all" {{ 'selected' if f.status == 'all' }}>{{ _('All (not drafts)') }}</option>
+  </select>
+  {% endif %}
+  {# Date range on the implementation date #}
+  <div class="fg-wide input-group date-range" role="group" aria-label="{{ _('Implementation date') }}">
+    <label class="input-group-text" for="f_date_from">{{ _('From') }}</label>
+    <input class="form-control" type="date" id="f_date_from" name="date_from" value="{{ f.date_from }}" title="{{ _('From date') }}">
+    <label class="input-group-text" for="f_date_to">{{ _('To') }}</label>
+    <input class="form-control" type="date" id="f_date_to" name="date_to" value="{{ f.date_to }}" title="{{ _('To date') }}">
+  </div>
+</div>
