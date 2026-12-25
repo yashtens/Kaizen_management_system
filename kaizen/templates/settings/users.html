@@ -7,6 +7,7 @@
   <a class="btn btn-outline-primary" href="{{ url_for('settings.users_import') }}">{{ icon('upload', 16) }} {{ _('Bulk import') }}</a>
   <a class="btn btn-success" href="{{ url_for('settings.user_new') }}">{{ icon('plus', 16) }} {{ _('Add login') }}</a>
 {% endcall %}
+<p class="small text-muted mt-n2 mb-3">{{ icon('info', 14) }} {{ _('Employee logins are given by their Supervisor (menu "Employees"). Here Admin can edit them, move them to another Supervisor, or delete them.') }}</p>
 
 <div class="card table-card">
   <form method="get" class="table-tools" data-live-filter>
@@ -29,9 +30,9 @@
         <td><span class="d-flex align-items-center gap-2">
           <span class="avatar sm {{ 'warm' if u.role in ('admin', 'coordinator') }}">{{ (u.name or '?')[:1]|upper }}</span>
           <span><span class="fw-semibold">{{ u.name }}</span><br><span class="small text-muted">{{ u.emp_code }}</span></span></span></td>
-        <td>{{ u.cell_name or '–' }}</td>
+        <td>{{ u.cell_name or '–' }}{% if u.role == 'worker' %}<br><span class="small {{ 'text-danger' if not u.supervisor_active else 'text-muted' }}">{{ _('Supervisor') }}: {{ u.supervisor_name or '–' }}{{ ' (' ~ _('Inactive') ~ ')' if u.supervisor_name and not u.supervisor_active }}</span>{% endif %}</td>
         <td><span class="badge text-bg-light border">{{ role_label(u.role) }}</span></td>
-        <td>{{ _('Yes') if u.can_download or u.role == 'admin' else _('No') }}</td>
+        <td>{{ _('Yes') if (u.can_download or u.role == 'admin') and u.role != 'worker' else _('No') }}</td>
         <td>{% if u.signup_status == 'Pending' %}<a href="{{ url_for('settings.signups') }}" class="badge text-bg-warning text-decoration-none">{{ _('Sign-up pending') }}</a>
             {% else %}<span class="state-dot {{ '' if u.active else 'off' }}">{{ _('Active') if u.active else _('Inactive') }}</span>{% endif %}</td>
         <td class="small text-nowrap">{{ u.last_login or '–' }}</td>

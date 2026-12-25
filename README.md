@@ -76,25 +76,43 @@ When the portal is upgraded, every part name already used on an existing kaizen 
 list automatically, so nothing is lost.
 
 ## Logins and roles
-Only **two kinds of login**: **HOD** and **Admin**. There is no self sign-up – **Admin decides who gets a
-login** (Settings → Logins (HOD / Admin), one by one or by Bulk import from Excel). Workers and
-supervisors have no login: the HOD enters their kaizen and types the worker's name in
-"Implemented by", so the worker still gets the credit.
+Four kinds of login. There is no self sign-up.
+**Admin gives Supervisor, HOD and Admin logins** (Settings → Logins, one by one or by Bulk import from Excel).
+**A Supervisor gives Employee logins** to the employees working under them (menu **Employees**).
 
-| Role | Submit | Edit | Approve | Dashboard | Download | Settings |
+| Role | Submit | Edit | Approve | Sees | Download | Gives logins |
 |---|---|---|---|---|---|---|
-| HOD (department super admin) | yes, for any worker | own entries + own dept (cannot move it to another dept) | step 1 for own dept | yes | own dept* | – |
-| Admin | yes | all | final approval (step 2), all depts | yes | all | everything + audit log; gives / removes logins |
+| Employee (given by a Supervisor) | yes, own department only | own entries until the HOD approves | – | **only own kaizens** (Home, New kaizen, My Kaizens) | – | – |
+| Supervisor | yes, own department only | own entries until the HOD approves | – | Register, Dashboard, Reports (own dept), Import Excel, own Employees' kaizens | own dept* | Employee logins (own department) |
+| HOD (department super admin) | yes, for any worker | own entries + own dept (cannot move it to another dept) | step 1 for own dept | everything | own dept* | – |
+| Admin | yes | all | final approval (step 2), all depts | everything + audit log | all | Supervisor, HOD, Admin |
 
-\* "Can download" is ticked by default for new HODs; Admin can untick it per user.
-A kaizen a HOD enters for **their own department** skips step 1 (the HOD has already checked it) and goes
-straight to Admin for the final approval.
+\* "Can download" is ticked by default for new Supervisors / HODs; Admin can untick it per user.
+
+Approval chain is the same for everyone: **HOD of the department first, then Admin**. Admin's Approve stays
+locked until the HOD has approved (except in a department with no HOD login).
+A kaizen a HOD enters for **their own department** skips step 1 and goes straight to Admin.
 Drafts are private to the person who made them (not visible even to Admin) until submitted.
 
-Old accounts: former **Supervisor** logins (role "Supervisor (no login)") can no longer log in; they are kept
-for history, not deleted. Admin sees a yellow notice on the Logins page and can change such an account
-to HOD to give it a login again, or deactivate it. Old "Kaizen coordinator" accounts still work like Admin
-but may only give HOD logins.
+**Employee logins** (added 2026-12-23):
+- The Supervisor opens **Employees → Add employee login**, types the employee code and name, and gives the
+  password (or leaves it blank for an automatic one, shown once). The employee must change it at first login.
+- The department is always the Supervisor's. The Supervisor can rename, reset the password or switch the login
+  off (**Active**); "forgot password" requests of their employees show on the Employees page.
+- **Add many at once** (`/team/bulk`, added 2026-12-24): paste "code, name" lines or upload an Excel file
+  (template at `/team/template.xlsx`), up to 100 per go. One password for all, or blank = a different
+  automatic password each, shown once with a Print button. Existing / repeated codes are skipped with the
+  reason. Passwords are hashed on 2 threads so the rest of the portal stays quick (100 logins ≈ 7 s).
+- An Employee sees only their own kaizens. Register, Dashboard, Reports, Approvals and Settings are blocked
+  on the server, even if the address is typed.
+- Admin sees Employee logins on the Logins page (with their Supervisor), can move one to another Supervisor
+  (the department follows), reset or delete it, but cannot create one. A Supervisor who still has Employee
+  logins cannot be deleted or given another role until they are moved. If the Supervisor's department
+  changes, their Employees move with them.
+- First start after this upgrade: the users table is rebuilt once to allow the new role. A full copy of the
+  database is saved first in `instance/before-upgrade/`.
+
+Old "Kaizen coordinator" accounts still work like Admin but may only give Supervisor / HOD logins.
 
 ## Language (English / हिंदी)
 Everything an employee sees - menus, forms, buttons, charts, error messages and pop-ups -
@@ -126,6 +144,17 @@ Run `venv\Scripts\python scripts\i18n_check.py` to list what still needs Hindi.
 - Register export column order: edit `REGISTER_COLUMNS` in `kaizen/excel.py`.
 - Import column names: edit `HEADER_SYNONYMS` in `kaizen/kaizen_import.py` (used by the Import Excel page and the script).
 - Use another database file temporarily: set environment variable `KAIZEN_DB`.
+- Speed on a big register: `venv\Scripts\python scripts\perf_check.py --kaizens 25000` builds a made-up
+  database and times every main page per login (never touches the live database).
+- Big Excel register downloads run in `kaizen/export_worker.py` (a separate process) above
+  `EXPORT_INPROCESS_MAX_ROWS` rows, so the portal stays fast for everybody else.
+- Any change of kaizen status or content: one conditional `UPDATE ... WHERE id = ? AND status = ...`
+  with a rowcount check, and `row_version = row_version + 1`. Approve forms send the `rv` they showed.
+- Indexes for the busy pages are in `kaizen/schema.sql` (`ix_kz_status_month`, `ix_kz_latest_approved`, …);
+  `tests/test_speed.py` checks the planner really uses them on a register of 3 000 kaizens with statistics.
+  `db.optimize()` refreshes the statistics at start-up and at most hourly - keep it.
+- The Approvals page shows at most `QUEUE_LIMIT` (100) kaizens per list, oldest first (`views/approvals.py`).
+- Test report: `docs/TEST_REPORT.md`.
 - Screen text in code: wrap it in `_("...")` (Python) or `{{ _('...') }}` (templates) or
   `AFPL.t('...')` (browser scripts), then add the Hindi line to `kaizen/translations/hi.json`.
   Browser texts must also be listed in `JS_KEYS` in `kaizen/i18n.py`.

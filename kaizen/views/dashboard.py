@@ -11,8 +11,10 @@ Dashboard (data visualisation), Power BI style.
 """
 import hashlib
 import statistics
+import threading
+import time
 
-from flask import Blueprint, jsonify, render_template, request
+from flask import Blueprint, current_app, g, jsonify, render_template, request
 
 from ..db import get_setting, query
 from ..helpers import (PQCDSM, PQCDSM_LABELS, clean_text, current_fy, current_month_key, fy_label,
@@ -400,10 +402,34 @@ def index():
     return render_template("dashboard.html", print_mode=False, **dashboard_context(f))
 
 
+# The numbers depend only on the filters, the language and the data. Many screens (TV mode, managers)
+# ask for the same numbers: they are worked out once and shared until the data changes (data_signature)
+# or CACHE_SECONDS pass (pending-approval ages count in days, so a minute old is fine).
+CACHE_SECONDS = 60
+CACHE_SIZE = 64
+_cache, _cache_lock = {}, threading.Lock()
+
+
+def cached_dashboard_data(f):
+    key = (current_app.config["DATABASE"], data_signature(), g.get("lang"), tuple(sorted(f.items())))
+    now = time.monotonic()
+    with _cache_lock:
+        hit = _cache.get(key)
+        if hit and now - hit[0] < CACHE_SECONDS:
+            return hit[1]
+    result = build_dashboard_data(f)
+    with _cache_lock:
+        if len(_cache) >= CACHE_SIZE:
+            for old_key, (made, _v) in sorted(_cache.items(), key=lambda kv: kv[1][0])[:CACHE_SIZE // 4]:
+                del _cache[old_key]
+        _cache[key] = (now, result)
+    return result
+
+
 @bp.route("/dashboard/data")
 @login_required
 def data():
-    return jsonify(build_dashboard_data(parse_dashboard_filters(request.args)))
+    return jsonify(cached_dashboard_data(parse_dashboard_filters(request.args)))
 
 
 @bp.route("/dashboard/version")

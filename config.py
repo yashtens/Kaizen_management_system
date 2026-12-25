@@ -39,6 +39,11 @@ class Config:
     MAX_CONTENT_LENGTH = 12 * 1024 * 1024    # whole form upload limit
     PHOTO_MAX_SIDE_PX = 1600                 # photos are resized to this size on the server
 
+    # --- Excel register download ---------------------------------------------
+    # Up to this many rows the file is built inside the portal (about 1 second). Bigger downloads are
+    # built in a separate process, so nobody else's pages slow down meanwhile (kaizen/export_worker.py).
+    EXPORT_INPROCESS_MAX_ROWS = 1000
+
     # --- Lists --------------------------------------------------------------
     PAGE_SIZE = 25          # rows per page in Register / My Kaizens
     AUDIT_PAGE_SIZE = 50

@@ -122,7 +122,7 @@ def js_strings():
 
 # Texts used inside kaizen/static/js/*.js (scripts/i18n_check.py keeps this list honest)
 JS_KEYS = [
-    "Achieved: {value}%", "Approve 1 ticked kaizen?", "Approve {n} ticked kaizens?",
+    "Achieved: {value}%", "Approve 1 ticked kaizen?", "Approve {n} ticked kaizens?", "Approved kaizens", "Pages",
     "Approved kaizens · FY {fy}", "Avg days to approve", "Back to top",
     "Bars: kaizens and HD implemented · dashed line: target · % achieved above each month",
     "Bars: kaizens and HD implemented · target hidden because targets are set for the whole plant",

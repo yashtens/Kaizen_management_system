@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header with context %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ _('Add many employee logins') }}{% endblock %}
+{% block content %}
+{{ page_header(_('Add many employee logins'),
+   _('Give logins to many employees at once. They all work in your department ({dept}) and can only fill kaizens and see their own kaizens.', dept=g.user.cell_name or '–'),
+   crumbs=[(_('Employees'), url_for('team.index'))]) }}
+
+{% if done %}
+<section class="card card-body mb-3 bulk-result" aria-labelledby="bulkDone">
+  <h2 class="h6 fw-bold mb-2" id="bulkDone">{{ _('Logins added: {n}', n=added|length) }}{% if problems %} · {{ _('Not added: {n}', n=problems|length) }}{% endif %}</h2>
+  {% if added %}
+  <p class="small text-muted mb-2">
+    {% if same_password %}{{ _('Everybody got the initial password you typed.') }}{% else %}{{ _('Each employee got a temporary password. It is shown only now – print this page or note it down.') }}{% endif %}
+    {{ _('They must change it at first login.') }}</p>
+  <div class="table-responsive">
+  <table class="table table-sm align-middle mb-2">
+    <thead><tr><th>{{ _('Employee code') }}</th><th>{{ _('Name') }}</th>{% if not same_password %}<th>{{ _('Temporary password') }}</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for a in added %}<tr><td>{{ a.code }}</td><td>{{ a.name }}</td>{% if not same_password %}<td><code>{{ a.password }}</code></td>{% endif %}</tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <div class="d-flex gap-2 d-print-none">
+    <button type="button" class="btn btn-outline-secondary" onclick="window.print()">{{ icon('printer', 16) }} {{ _('Print') }}</button>
+    <a class="btn btn-primary" href="{{ url_for('team.index') }}">{{ _('Back to Employees') }}</a>
+  </div>
+  {% endif %}
+  {% if problems %}
+  <div class="alert alert-warning small mt-3 mb-0"><ul class="mb-0">{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>
+  {% endif %}
+</section>
+{% endif %}
+
+<div class="row g-3 d-print-none">
+<div class="col-lg-7">
+<form method="post" enctype="multipart/form-data" class="card card-body h-100" data-dirty-guard>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label class="form-label" for="names">{{ _('Employees – one per line: employee code, then name') }}</label>
+  <textarea class="form-control font-monospace mb-1" id="names" name="names" rows="8" maxlength="20000"
+            placeholder="1023, Ramesh Patil&#10;1045, Sunita Jadhav" aria-describedby="namesHelp">{{ names }}</textarea>
+  <div class="form-text mb-3" id="namesHelp">{{ _('You can also copy the two columns from Excel and paste them here. At most {n} at a time.', n=max_rows) }}</div>
+  <div class="text-center small text-muted mb-2">{{ _('– or –') }}</div>
+  <label class="form-label" for="file">{{ _('Excel file (.xlsx) with the columns Emp Code and Name') }}</label>
+  <input class="form-control mb-3" type="file" id="file" name="file" accept=".xlsx">
+  <label class="form-label" for="password">{{ _('Initial password (optional)') }}</label>
+  <input class="form-control mb-1" id="password" name="password" type="password" minlength="6" autocomplete="new-password" aria-describedby="pwHelp">
+  <div class="form-text mb-3" id="pwHelp">{{ _('Leave blank to give every employee their own temporary password. Everybody must change it at first login.') }}</div>
+  <div class="mt-auto d-flex gap-2"><button class="btn btn-primary btn-lg">{{ icon('users', 18) }} {{ _('Add logins') }}</button>
+    <a class="btn btn-link btn-lg" href="{{ url_for('team.index') }}">{{ _('Cancel') }}</a></div>
+</form>
+</div>
+<div class="col-lg-5">
+<div class="card card-body small h-100">
+  <div class="d-flex gap-2 align-items-center mb-2"><span class="soft-ico green">{{ icon('table', 20) }}</span><h2 class="h6 fw-bold mb-0">{{ _('How it works') }}</h2></div>
+  <ul class="mb-3">
+    <li>{{ _('Each line or Excel row becomes one Employee login in your department.') }}</li>
+    <li>{{ _('A code that already has a login is not changed.') }}</li>
+    <li>{{ _('Lines with a problem are shown after saving; all other lines are added.') }}</li>
+    <li>{{ _('To change a name, reset a password or switch a login off, open the employee on the Employees page.') }}</li>
+  </ul>
+  <a class="btn btn-sm btn-outline-success align-self-start" href="{{ url_for('team.template') }}">{{ icon('download', 15) }} {{ _('Download blank Excel file') }}</a>
+</div>
+</div>
+</div>
+{% endblock %}

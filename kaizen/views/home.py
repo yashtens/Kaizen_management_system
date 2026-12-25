@@ -9,7 +9,7 @@ from ..db import query
 from ..helpers import current_fy, current_month_key, fy_label, fy_months, month_label
 from ..i18n import month_name
 from ..kaizen_service import KAIZEN_SELECT
-from ..permissions import is_manager, login_required
+from ..permissions import is_manager, is_worker, login_required
 
 bp = Blueprint("home", __name__)
 
@@ -39,25 +39,28 @@ def index():
     returned = one(f"SELECT COUNT(*) FROM kaizens WHERE {mine} AND status = 'Returned'", me)
     drafts = one(f"SELECT COUNT(*) FROM kaizens WHERE {mine} AND status = 'Draft'", me)
     submitted = one(f"SELECT COUNT(*) FROM kaizens WHERE {mine} AND status = 'Submitted'", me)
+
+    if is_worker(u):
+        # Employee login: own kaizens only - no plant, department or other people's numbers.
+        recent = query(KAIZEN_SELECT + " WHERE (k.owner_id = ? OR k.created_by = ?) "
+                       "ORDER BY IFNULL(k.updated_at, k.created_at) DESC, k.id DESC LIMIT 8", me)
+        return render_template("home_employee.html", my_month=my_month, my_fy_approved=my_fy_approved,
+                               my_saved=my_saved, returned=returned, drafts=drafts, submitted=submitted,
+                               recent=recent, month_key=mk, fy_text=fy_label(fy), today=date.today())
     # Admin looks after the whole plant: show the register totals till now instead of personal numbers.
     # Counted like the Register (approved, all years), so the numbers match it.
     plant = None
     if is_manager(u):
-        fy_args = (months[0], months[-1])
-        plant = {
-            "approved": one("SELECT COUNT(*) FROM kaizens WHERE status = 'Approved'"),
-            "approved_fy": one("SELECT COUNT(*) FROM kaizens WHERE status = 'Approved' AND month_key BETWEEN ? AND ?",
-                               fy_args),
-            "waiting": one("SELECT COUNT(*) FROM kaizens WHERE status = 'Submitted'"),
-            "returned": one("SELECT COUNT(*) FROM kaizens WHERE status = 'Returned'"),
-            "hd": one("SELECT IFNULL(SUM(hd_implemented), 0) FROM kaizens WHERE status = 'Approved'"),
-            "hd_app": one("SELECT IFNULL(SUM(hd_applicable), 0) FROM kaizens WHERE status = 'Approved'"),
-            "hd_fy": one("SELECT IFNULL(SUM(hd_implemented), 0) FROM kaizens WHERE status = 'Approved' "
-                         "AND month_key BETWEEN ? AND ?", fy_args),
-            "saved": one("SELECT IFNULL(SUM(cost_saved), 0) FROM kaizens WHERE status = 'Approved'"),
-            "saved_fy": one("SELECT IFNULL(SUM(cost_saved), 0) FROM kaizens WHERE status = 'Approved' "
-                            "AND month_key BETWEEN ? AND ?", fy_args),
-        }
+        # all totals in ONE pass over the register (was 9 separate counts)
+        t = query("SELECT COUNT(*) AS approved, IFNULL(SUM(month_key BETWEEN :f AND :t), 0) AS approved_fy, "
+                  "IFNULL(SUM(hd_implemented), 0) AS hd, IFNULL(SUM(hd_applicable), 0) AS hd_app, "
+                  "IFNULL(SUM(CASE WHEN month_key BETWEEN :f AND :t THEN hd_implemented END), 0) AS hd_fy, "
+                  "IFNULL(SUM(cost_saved), 0) AS saved, "
+                  "IFNULL(SUM(CASE WHEN month_key BETWEEN :f AND :t THEN cost_saved END), 0) AS saved_fy "
+                  "FROM kaizens WHERE status = 'Approved'", {"f": months[0], "t": months[-1]}, one=True)
+        plant = dict(t)
+        plant["waiting"] = one("SELECT COUNT(*) FROM kaizens WHERE status = 'Submitted'")
+        plant["returned"] = one("SELECT COUNT(*) FROM kaizens WHERE status = 'Returned'")
         plant["hd_rate"] = round(plant["hd"] * 100 / plant["hd_app"]) if plant["hd_app"] else None
 
     # Approved kaizens per month of this FY: the whole plant for Admin, the own department for a HOD.

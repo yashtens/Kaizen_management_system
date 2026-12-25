@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{# Home page of an Employee login: only the employee's own kaizens (no plant or department data). #}
+{% from "_macros.html" import status_badge with context %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ _('Home') }}{% endblock %}
+{% block content %}
+{% set first_name = g.user.name.split()[0] if g.user.name else '' %}
+
+<section class="hero mb-4" aria-labelledby="helloTitle">
+  <div class="hero-date">{{ long_date(today) }} · {{ _('FY') }} {{ fy_text }}</div>
+  <h1 id="helloTitle">{{ _('Namaste, {name} 🙏', name=first_name) }}</h1>
+  <p>{{ _('Every small improvement on the shop floor counts. Fill your kaizen here; it goes to your HOD and then to Admin for approval.') }}</p>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('kaizens.new') }}" class="btn btn-light btn-lg">{{ icon('plus', 20) }} {{ _('Add new kaizen') }}</a>
+    <a href="{{ url_for('kaizens.my') }}" class="btn btn-ghost btn-lg">{{ icon('list', 20) }} {{ _('My Kaizens') }}</a>
+  </div>
+</section>
+
+{% set tasks = [] %}
+{% if returned %}{% set _ignore = tasks.append(('tone-red', 'alert', returned, _('Returned for correction'), url_for('kaizens.my', status='Returned'))) %}{% endif %}
+{% if drafts %}{% set _ignore = tasks.append(('tone-grey', 'file', drafts, _('Drafts not yet submitted'), url_for('kaizens.my', status='Draft'))) %}{% endif %}
+{% if submitted %}{% set _ignore = tasks.append(('tone-green', 'clock', submitted, _('Submitted, awaiting approval'), url_for('kaizens.my', status='Submitted'))) %}{% endif %}
+{% if tasks %}
+<section aria-labelledby="tasksTitle">
+<div class="section-title"><h2 id="tasksTitle">{{ _('Needs your attention') }}</h2></div>
+<div class="row g-3 mb-4">
+  {% for tone, ico, n, label, href in tasks %}
+  <div class="col-12 col-sm-6 col-xl-4">
+    <a class="task-tile {{ tone }}" href="{{ href }}">
+      <span class="tt-ico">{{ icon(ico, 20) }}</span>
+      <span><b data-count="{{ n }}">{{ n }}</b><small>{{ label }}</small></span>
+      <span class="tt-go">{{ icon('arrow', 18) }}</span>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+</section>
+{% endif %}
+
+<section aria-labelledby="numbersTitle">
+<div class="section-title"><h2 id="numbersTitle">{{ _('My numbers') }}</h2><a href="{{ url_for('kaizens.my') }}">{{ _('My kaizens') }} {{ icon('arrow', 14) }}</a></div>
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-4"><div class="card metric h-100">
+    <div class="m-top"><span class="m-label">{{ _('My kaizens') }} – {{ month_key|month }}</span><span class="m-ico">{{ icon('bulb', 19) }}</span></div>
+    <div class="m-val" data-count="{{ my_month }}">{{ my_month }}</div>
+  </div></div>
+  <div class="col-6 col-xl-4"><div class="card metric h-100">
+    <div class="m-top"><span class="m-label">{{ _('My approved') }} – {{ _('FY') }} {{ fy_text }}</span><span class="m-ico green">{{ icon('check', 19) }}</span></div>
+    <div class="m-val" data-count="{{ my_fy_approved }}">{{ my_fy_approved }}</div>
+  </div></div>
+  <div class="col-12 col-xl-4"><div class="card metric h-100">
+    <div class="m-top"><span class="m-label">{{ _('My cost saved / yr') }} – {{ _('FY') }} {{ fy_text }}</span><span class="m-ico">{{ icon('rupee', 19) }}</span></div>
+    <div class="m-val" title="₹ {{ my_saved|inr }}">₹ {{ my_saved|inr or '0' }}</div>
+  </div></div>
+</div>
+</section>
+
+<section aria-labelledby="recentTitle">
+  <div class="section-title"><h2 id="recentTitle">{{ _('My latest kaizens') }}</h2>
+    <a href="{{ url_for('kaizens.my') }}">{{ _('My Kaizens') }} {{ icon('arrow', 14) }}</a></div>
+  <div class="card table-card">
+    {% if recent %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle recent-table mb-0">
+        <thead><tr>
+          <th scope="col">{{ _('Kaizen No.') }}</th><th scope="col">{{ _('Implementation date') }}</th>
+          <th scope="col">{{ _('Part / Machine') }}</th><th scope="col">{{ _('Status') }}</th>
+        </tr></thead>
+        <tbody>
+        {% for k in recent %}
+          <tr data-href="{{ url_for('kaizens.view', kid=k.id) }}">
+            <td class="rt-no"><a href="{{ url_for('kaizens.view', kid=k.id) }}">{{ k.kaizen_no or _('Draft') }}</a></td>
+            <td class="text-nowrap">{{ k.impl_date|d }}</td>
+            <td><div class="rt-part" title="{{ k.part_machine or '' }}">{{ k.part_machine or '' }}</div></td>
+            <td>{{ status_badge(k.status, k) }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state"><span class="es-ico">{{ icon('bulb', 26) }}</span>
+      <div class="fw-semibold text-body">{{ _('No kaizens here yet') }}</div>
+      <div class="small">{{ _('Tap “Add kaizen” to submit your first improvement idea.') }}</div></div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

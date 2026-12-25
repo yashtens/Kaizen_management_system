@@ -390,8 +390,10 @@ class VoiceTypingBrowserTest(test_smoke.PortalTest):
 
     def run_page(self, html, body, engine=MOCK, width=1280):
         html = html.replace('"/static/', '"file:///' + STATIC + '/')
-        tag = '<script src="file:///' + STATIC + '/js/voice.js"'
-        self.assertIn(tag, html)
+        # the link carries the file version (?v=...) so browsers can keep the file - see create_app
+        found = re.search(r'<script src="file:///' + re.escape(STATIC) + r'/js/voice\.js(\?v=[0-9a-f]+)?"', html)
+        self.assertIsNotNone(found, "voice.js script tag not found")
+        tag = found.group(0)
         html = html.replace(tag, engine + tag, 1).replace("</body>", body + "</body>")
         page = os.path.join(self.tmp, "voice_page.html")
         with open(page, "w", encoding="utf-8") as fh:

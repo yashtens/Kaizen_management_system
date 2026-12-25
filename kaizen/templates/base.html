@@ -44,12 +44,15 @@
       <div class="nav-group">{{ _('Workspace') }}</div>
       {{ navlink('home.index', ep == 'home.index', 'home', _('Home')) }}
       {{ navlink('kaizens.my', ep == 'kaizens.my', 'list', _('My Kaizens')) }}
-      {% if g.user.role == 'employee' %}{{ navlink('imports.index', ep.startswith('imports'), 'upload', _('Import Excel')) }}{% endif %}
+      {% if g.user.role == 'employee' %}{{ navlink('imports.index', ep.startswith('imports'), 'upload', _('Import Excel')) }}
+      {{ navlink('team.index', ep.startswith('team.'), 'users', _('Employees')) }}{% endif %}
       {% if user_is_approver %}{{ navlink('approvals.queue', ep.startswith('approvals'), 'check', _('Approvals'), pending_count, _('Waiting for your approval')) }}{% endif %}
+      {% if g.user.role != 'worker' %}{# an Employee login only fills and sees own kaizens #}
       <div class="nav-group">{{ _('Insights') }}</div>
       {{ navlink('register.index', ep == 'register.index', 'table', _('Register')) }}
       {{ navlink('dashboard.index', ep == 'dashboard.index', 'chart', _('Dashboard')) }}
       {% if user_can_download %}{{ navlink('reports.index', ep.startswith('reports'), 'download', _('Reports')) }}{% endif %}
+      {% endif %}
       {% if user_is_manager %}
       <div class="nav-group">{{ _('Administration') }}</div>
       {# Logins have their own menu item; the pages still live in Settings. #}
@@ -88,6 +91,7 @@
             <li class="px-3 py-2">
               <div class="fw-semibold">{{ g.user.name }}</div>
               <div class="small text-muted">{{ g.user.emp_code }} · {{ role_label(g.user.role) }}{% if g.user.cell_name %} · {{ g.user.cell_name }}{% endif %}</div>
+              {% if g.user.role == 'worker' and supervisor_name %}<div class="small text-muted">{{ _('Supervisor') }}: {{ supervisor_name }}</div>{% endif %}
             </li>
             <li><hr class="dropdown-divider"></li>
             <li><a class="dropdown-item" href="{{ url_for('kaizens.my') }}">{{ icon('list', 16) }} {{ _('My Kaizens') }}</a></li>

@@ -10,9 +10,10 @@ are NOT imported - the dashboard calculates those totals itself.
 
 Supervisor import (only_cell / submit_by given, from the Import Excel page):
   only rows of the Supervisor's own department are taken (blank department = own one),
-  nothing is added to the Department or Pillar lists, and every row becomes a normal
-  'Submitted' kaizen of that Supervisor - it waits for the HOD, then Admin (never approved
-  straight away).
+  nothing is added to the Department, Pillar or Parts / Machines lists, and every row becomes a
+  normal 'Submitted' kaizen of that Supervisor - it waits for the HOD, then Admin (never approved
+  straight away). "Implemented by" is linked only to the Supervisor or one of their own Employee
+  logins; any other name is kept as text.
 
 Clean-up done automatically:
   - Sheet: "Kaizen all department"; if not found, the sheet that has a
@@ -402,9 +403,15 @@ def import_rows(conn, rows, header_row, mode="add", now=None, only_cell=None, su
     pillars = Lookup(conn, "pillars", lambda s: re.sub(r"\s+", "", str(s)).upper())
     themes = Lookup(conn, "themes", smart_title)
     users = {}
-    for u in conn.execute("SELECT id, emp_code, name FROM users WHERE active = 1"):
+    if supervisor:      # only the Supervisor and their own Employee logins - never people of other departments
+        user_rows = conn.execute("SELECT id, emp_code, name FROM users WHERE active = 1 AND "
+                                 "(id = ? OR (role = 'worker' AND supervisor_id = ?))", (submit_by, submit_by))
+    else:
+        user_rows = conn.execute("SELECT id, emp_code, name FROM users WHERE active = 1")
+    for u in user_rows:
         users[norm(u["name"])] = (u["id"], u["name"])
         users[norm(u["emp_code"])] = (u["id"], u["name"])
+    machine_names = {r[0].lower() for r in conn.execute("SELECT name FROM machines")}
 
     problems = []          # dicts: row, level, field, msg, params, value
     imported = skipped = duplicates = deleted = 0
@@ -506,6 +513,10 @@ def import_rows(conn, rows, header_row, mode="add", now=None, only_cell=None, su
         for field, label in REQUIRED_TEXT.items():
             if not d[field]:
                 report(offset, "WARNING", label, N_("{label} is blank."), label=label)
+        if supervisor and d["part_machine"] and d["part_machine"].lower() not in machine_names:
+            report(offset, "INFO", N_("Part / Machine"),
+                   N_("Not in the Parts / Machines list - kept as typed. Admin can add it to the list."),
+                   d["part_machine"])
 
         # --- pillar (only codes like JH / KK / PM are accepted; a person's name is not a pillar)
         raw_p = get("pillar")
@@ -560,6 +571,9 @@ def import_rows(conn, rows, header_row, mode="add", now=None, only_cell=None, su
             hit = users.get(norm(names[0]))
             if hit:
                 d["owner_id"], d["implemented_by"] = hit
+            elif supervisor:
+                report(offset, "INFO", N_("Implemented By"),
+                       N_("Not one of your Employee logins - kept as text (not linked to a login)."), names[0])
             else:
                 report(offset, "WARNING", N_("Implemented By"),
                        N_("Employee not found in user list - kept as text (not linked to a login)."), names[0])
@@ -624,10 +638,16 @@ def import_rows(conn, rows, header_row, mode="add", now=None, only_cell=None, su
             conn.execute("UPDATE kaizens SET no_fy = ?, no_seq = ?, kaizen_no = ? WHERE id = ?",
                          (fy, seq, f"KZ-{fy}-{seq:04d}", kid))
 
-    # Part / machine names are chosen from a list: add any new name and link the rows
-    machines_before = conn.execute("SELECT COUNT(*) FROM machines").fetchone()[0]
-    _seed_machines(conn)
-    new_machines = conn.execute("SELECT COUNT(*) FROM machines").fetchone()[0] - machines_before
+    # Part / machine names are chosen from a list: add any new name and link the rows.
+    # A Supervisor's rows are only linked to names already in the list (nothing is added).
+    if supervisor:
+        conn.execute(f"UPDATE kaizens SET machine_id = (SELECT m.id FROM machines m WHERE m.name = "
+                     f"kaizens.part_machine COLLATE NOCASE) WHERE {new_rows} AND machine_id IS NULL", new_args)
+        new_machines = 0
+    else:
+        machines_before = conn.execute("SELECT COUNT(*) FROM machines").fetchone()[0]
+        _seed_machines(conn)
+        new_machines = conn.execute("SELECT COUNT(*) FROM machines").fetchone()[0] - machines_before
 
     counts = {lvl: sum(p["level"] == lvl for p in problems) for lvl in ("ERROR", "WARNING", "INFO")}
     return {

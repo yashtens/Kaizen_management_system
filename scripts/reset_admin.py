@@ -25,7 +25,8 @@ def main():
     row = conn.execute("SELECT id FROM users WHERE emp_code = 'admin'").fetchone()
     if row:
         conn.execute("UPDATE users SET password_hash = ?, role = 'admin', active = 1, failed_logins = 0, "
-                     "locked_until = NULL, must_change_password = 1 WHERE id = ?", (pw, row["id"]))
+                     "locked_until = NULL, must_change_password = 1, session_version = session_version + 1 "
+                     "WHERE id = ?", (pw, row["id"]))
     else:
         conn.execute("INSERT INTO users(emp_code, name, password_hash, role, can_download) "
                      "VALUES ('admin', 'Administrator', ?, 'admin', 1)", (pw,))

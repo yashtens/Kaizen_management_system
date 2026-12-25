@@ -15,7 +15,7 @@ from .db import get_db, query
 from .helpers import (PQCDSM, STATUSES, clean_text, current_fy, fy_months, fy_of,
                       is_valid_fy, month_key, normalise_pqcdsm, parse_date,
                       parse_number, to_id, today)
-from .permissions import is_approver
+from .permissions import MANAGER_ROLES, OWN_DEPT_ENTRY, is_approver
 from .i18n import _
 
 # Main SELECT used everywhere a kaizen is shown: adds cell / pillar / theme names.
@@ -23,7 +23,8 @@ KAIZEN_SELECT = """
 SELECT k.*, c.name AS cell_name, p.name AS pillar_name, t.name AS theme_name,
        CASE WHEN t.name = 'Other' AND IFNULL(k.theme_other, '') <> '' THEN 'Other - ' || k.theme_other
             ELSE t.name END AS theme_display,
-       au.name AS approver_name, hu.name AS hod_approver_name, ou.name AS entered_by_name
+       au.name AS approver_name, hu.name AS hod_approver_name, ou.name AS entered_by_name,
+       ou.supervisor_id AS owner_supervisor_id
 FROM kaizens k
 LEFT JOIN cells   c  ON c.id = k.cell_id
 LEFT JOIN pillars p  ON p.id = k.pillar_id
@@ -65,11 +66,27 @@ def masters():
                        "FROM machines m LEFT JOIN cells c ON c.id = m.cell_id "
                        "ORDER BY m.sort_order, m.name"),
         employees=query("SELECT id, emp_code, name, cell_id FROM users WHERE active = 1 ORDER BY name"),
-        # names typed before, offered as suggestions in "Implemented By" (workers have no login)
-        worker_names=[r[0] for r in query(
-            "SELECT implemented_by FROM kaizens WHERE TRIM(implemented_by) <> '' "
-            "GROUP BY lower(TRIM(implemented_by)) ORDER BY MAX(id) DESC LIMIT 3000")],
     )
+
+
+def implementer_names(user, limit=3000):
+    """
+    Names typed before in "Implemented By", offered as suggestions on the kaizen form.
+    Other people's drafts stay private, and a department login (Employee, Supervisor, HOD) gets the
+    names of its own department only; Admin / coordinator get all.
+    """
+    where, args = ["TRIM(implemented_by) <> ''", "(status <> 'Draft' OR owner_id = ? OR created_by = ?)"], \
+        [user["id"], user["id"]]
+    if user["role"] not in MANAGER_ROLES:
+        if user["cell_id"]:
+            where.append("cell_id = ?")
+            args.append(user["cell_id"])
+        else:
+            where.append("(owner_id = ? OR created_by = ?)")
+            args += [user["id"], user["id"]]
+    return [r[0] for r in query(f"SELECT implemented_by FROM kaizens WHERE {' AND '.join(where)} "
+                                "GROUP BY lower(TRIM(implemented_by)) ORDER BY MAX(id) DESC LIMIT ?",
+                                (*args, limit))]
 
 
 # Boxes of the QAS 48 sheet that are plain text. (form field, label, maximum length)
@@ -188,7 +205,7 @@ def read_kaizen_form(form, user, existing=None, strict=True):
     # ---- 1. Where (DEPT / CELL / OPERATION / equipment)
     d["cell_id"] = _master_id(form, "cell_id", "cells", "Department", errors,
                               need("cell_id"), old("cell_id"))
-    if user is not None and user["role"] == "employee":     # 'employee' = Supervisor login   # a Supervisor fills kaizens of the own department only
+    if user is not None and user["role"] in OWN_DEPT_ENTRY:   # Supervisor / Employee login: own department only
         d["cell_id"] = user["cell_id"]
         errors.pop("cell_id", None)
         if not d["cell_id"] and need("cell_id"):
@@ -313,6 +330,9 @@ def read_kaizen_form(form, user, existing=None, strict=True):
 PHOTO_NAME_RE = re.compile(r"^[a-f0-9]{32}\.jpg$")
 
 
+MAX_PHOTO_PIXELS = 60_000_000      # 60 megapixels - more than any phone camera's normal photo
+
+
 def save_photo(file_storage):
     """
     Save an uploaded photo as a compressed JPEG. Returns (filename, error).
@@ -323,10 +343,16 @@ def save_photo(file_storage):
     data = file_storage.read()
     if len(data) > current_app.config["MAX_PHOTO_BYTES"]:
         return None, _("Photo is larger than 2 MB. Please choose a smaller photo.")
+    side = current_app.config["PHOTO_MAX_SIDE_PX"]
     try:
         img = Image.open(io.BytesIO(data))
+        # The size is read from the file header without decoding: a small file that claims a huge
+        # picture would need gigabytes of memory to open, so it is refused here (phones: 12-50 MP).
+        if img.width * img.height > MAX_PHOTO_PIXELS:
+            return None, _("This file is not a valid photo (use JPG or PNG).")
+        if img.format == "JPEG":
+            img.draft("RGB", (side * 2, side * 2))      # decode big JPEGs at reduced size: much faster
         img = ImageOps.exif_transpose(img).convert("RGB")
-        side = current_app.config["PHOTO_MAX_SIDE_PX"]
         img.thumbnail((side, side))
     except Exception:  # noqa: BLE001 - any unreadable file
         return None, _("This file is not a valid photo (use JPG or PNG).")
@@ -367,6 +393,45 @@ def assign_number(kid, commit=True):
 
 # ---------------------------------------------------------------- search filters
 FILTER_KEYS = ["q", "fy", "month", "cell", "pillar", "letter", "theme", "who", "mp", "status", "date_from", "date_to"]
+
+
+def like_pattern(text):
+    """Text for a LIKE ... ESCAPE '\\' search: % and _ typed by the person are searched as they are."""
+    return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
+def find_copy_sources(user, ref, limit=10):
+    """
+    'Copy from existing kaizen' box -> the kaizens matching what the person typed, newest first.
+    Tried in this order; the first step that finds something wins:
+      1. the kaizen no.        KZ-2627-0034  (any case; spaces, dashes or slashes do not matter)
+      2. a number alone        541 = old Excel no., 34 / 0034 = running number (KZ-....-0034)
+         (both are tried together, so the person never gets the wrong kaizen without choosing)
+      3. the part / machine name, or a piece of it
+    Only kaizens this person may copy are returned (permissions.can_copy); drafts never.
+    One row = copy it; several = let the person choose; none = not found.
+    """
+    from .permissions import can_copy
+    ref = (ref or "").strip()[:80]
+    if not ref:
+        return []
+    steps = []
+    key = re.sub(r"[^0-9A-Za-z]", "", ref).upper()
+    if key and not ref.isdigit():
+        steps.append(("UPPER(REPLACE(REPLACE(REPLACE(k.kaizen_no, '-', ''), ' ', ''), '/', '')) = ?", (key,)))
+    if ref.isdigit():
+        n = int(ref)
+        steps.append(("(TRIM(k.legacy_no) IN (?, ?) OR k.no_seq = ?)", (ref, str(n), n)))
+    else:
+        steps.append(("TRIM(k.legacy_no) = ? COLLATE NOCASE", (ref,)))
+        steps.append(("k.part_machine LIKE ? ESCAPE '\\'", (like_pattern(ref),)))
+    for where, args in steps:
+        rows = query(KAIZEN_SELECT + f" WHERE k.status <> 'Draft' AND {where} "
+                     "ORDER BY k.status = 'Approved' DESC, k.id DESC LIMIT 200", args)
+        rows = [r for r in rows if can_copy(user, r)]
+        if rows:
+            return rows[:limit]
+    return []
 
 
 def build_filters(args, user, force_cell=None):

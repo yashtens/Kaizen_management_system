@@ -8,7 +8,10 @@ Use inside the web app:
     new_id = execute("INSERT INTO cells(name) VALUES (?)", ("Fettling",))
 """
 import os
+import re
 import sqlite3
+import time
+from datetime import datetime
 
 from flask import current_app, g
 from werkzeug.security import generate_password_hash
@@ -70,9 +73,28 @@ def get_db():
     return g.db
 
 
+# The query planner needs table statistics (sqlite_stat1) to pick the right index; without them it
+# may, e.g., count one person's kaizens by walking through every Approved kaizen. They are made at
+# start-up and refreshed at most once an hour: "PRAGMA optimize" re-checks only the tables that
+# changed a lot since, so it is normally a no-op of well under a millisecond.
+OPTIMIZE_EVERY = 3600
+_last_optimize = [time.monotonic()]
+
+
+def optimize(conn, full=False):
+    try:
+        conn.execute("PRAGMA analysis_limit = 1000")      # sample, so it stays fast on a big register
+        conn.execute("PRAGMA optimize = 0x10002" if full else "PRAGMA optimize")
+    except sqlite3.Error:
+        pass                                               # only a speed-up: never fail a page for it
+
+
 def close_db(_exc=None):
     conn = g.pop("db", None)
     if conn is not None:
+        if time.monotonic() - _last_optimize[0] > OPTIMIZE_EVERY:
+            _last_optimize[0] = time.monotonic()
+            optimize(conn)
         conn.close()
 
 
@@ -104,6 +126,7 @@ def init_schema(conn):
     _upgrade(conn)
     _seed_defaults(conn)
     conn.commit()
+    optimize(conn, full=True)
 
 
 # Columns added to `kaizens` after the first install, in the order they appeared.
@@ -130,14 +153,109 @@ KAIZEN_NEW_COLUMNS = [
 ]
 
 
+# The role list inside the users table:  CHECK (role IN ('employee', 'hod', ...))
+_ROLE_CHECK_RE = re.compile(r"(CHECK\s*\(\s*role\s+IN\s*\()([^)]*)\)", re.IGNORECASE)
+
+
+def _users_sql(conn):
+    row = conn.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'").fetchone()
+    return row[0] if row else ""
+
+
+def _backup_before_upgrade(conn, tag):
+    """
+    Copy the whole database before a change to a table's layout, next to the database in
+    a 'before-upgrade' folder, so IT can go back if anything looks wrong afterwards.
+    Returns the backup path (None for a database that is not a file).
+    """
+    row = conn.execute("PRAGMA database_list").fetchone()
+    path = row[2] if row else ""
+    if not path:
+        return None
+    folder = os.path.join(os.path.dirname(path), "before-upgrade")
+    os.makedirs(folder, exist_ok=True)
+    target = os.path.join(folder, f"{os.path.splitext(os.path.basename(path))[0]}-"
+                                  f"{datetime.now():%Y%m%d-%H%M%S}-{tag}.db")
+    conn.commit()
+    dest = sqlite3.connect(target)
+    try:
+        conn.backup(dest)
+    finally:
+        dest.close()
+    return target
+
+
+def _allow_worker_role(conn):
+    """
+    Employee logins (role 'worker', added 2026-12-23) need the new role name in the users table's
+    role list. SQLite cannot change that list in place, so the table is copied to a new one with the
+    longer list (the safe way described in the SQLite manual): same columns, same ids, same rows.
+    A full copy of the database is saved first. Runs only once.
+    """
+    sql = _users_sql(conn)
+    m = _ROLE_CHECK_RE.search(sql)
+    if not m or "'worker'" in m.group(2):
+        return False
+    new_sql = _ROLE_CHECK_RE.sub(lambda x: x.group(1) + x.group(2).rstrip() + ", 'worker')", sql, count=1)
+    new_sql, n = re.subn(r'^\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?["`\[]?users["`\]]?',
+                         "CREATE TABLE users_rebuild", new_sql, count=1, flags=re.IGNORECASE)
+    if n != 1:
+        raise RuntimeError("Unexpected layout of the users table - upgrade stopped, nothing changed.")
+
+    _backup_before_upgrade(conn, "employee-logins")
+    conn.commit()
+    conn.execute("PRAGMA foreign_keys = OFF")           # only possible outside a transaction
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            problems_before = len(conn.execute("PRAGMA foreign_key_check").fetchall())
+            seq = conn.execute("SELECT seq FROM sqlite_sequence WHERE name = 'users'").fetchone()
+            count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+            conn.execute("DROP TABLE IF EXISTS users_rebuild")
+            conn.execute(new_sql)
+            conn.execute("INSERT INTO users_rebuild SELECT * FROM users")
+            conn.execute("DROP TABLE users")
+            conn.execute("ALTER TABLE users_rebuild RENAME TO users")
+            if seq:          # new logins keep getting new ids (never the id of a deleted login)
+                conn.execute("UPDATE sqlite_sequence SET seq = MAX(seq, ?) WHERE name = 'users'", (seq[0],))
+            if conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] != count:
+                raise RuntimeError("users table copy is incomplete")
+            if len(conn.execute("PRAGMA foreign_key_check").fetchall()) > problems_before:
+                raise RuntimeError("users table copy broke links to kaizens")
+            conn.execute("COMMIT")
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+    finally:
+        conn.execute("PRAGMA foreign_keys = ON")
+    return True
+
+
 def _upgrade(conn):
     """Add columns introduced after the first install (keeps existing data)."""
+    _allow_worker_role(conn)
     user_cols = {r[1] for r in conn.execute("PRAGMA table_info(users)")}
     if "signup_status" not in user_cols:
         conn.execute("ALTER TABLE users ADD COLUMN signup_status TEXT")
     if "lang" not in user_cols:
         # Screen language chosen by the user at login: 'en' or 'hi'.
         conn.execute("ALTER TABLE users ADD COLUMN lang TEXT")
+    if "supervisor_id" not in user_cols:
+        # Employee login: the Supervisor who gave it (and who looks after it)
+        conn.execute("ALTER TABLE users ADD COLUMN supervisor_id INTEGER REFERENCES users(id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS ix_users_supervisor ON users(supervisor_id)")
+    if "session_version" not in user_cols:
+        # +1 when the password is changed or reset: every browser still logged in with the old one logs out
+        conn.execute("ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0")
+
+    # One waiting correction request per kaizen (two quick clicks used to make two). Any older doubles
+    # are closed first, otherwise the rule could not be added.
+    conn.execute("UPDATE correction_requests SET status = 'Rejected', remarks = 'Same request twice - closed "
+                 "automatically', handled_at = datetime('now', 'localtime') WHERE status = 'Pending' AND EXISTS "
+                 "(SELECT 1 FROM correction_requests o WHERE o.kaizen_id = correction_requests.kaizen_id "
+                 "AND o.status = 'Pending' AND o.id < correction_requests.id)")
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_cr_one_pending ON correction_requests(kaizen_id) "
+                 "WHERE status = 'Pending'")
 
     kz_cols = {r[1] for r in conn.execute("PRAGMA table_info(kaizens)")}
     for name, coltype in KAIZEN_NEW_COLUMNS:
@@ -170,9 +288,10 @@ def _seed_machines(conn):
                          (name, cells.get((cell or "").lower()), order))
             have.add(name.lower())
 
-    # names already used on existing kaizens (including imported Excel rows)
+    # names already used on approved kaizens (including imported Excel rows). Not yet approved ones are
+    # left out: a name from a Supervisor's import joins the list only once HOD and Admin have approved it.
     for row in conn.execute("SELECT DISTINCT TRIM(part_machine) AS n, cell_id FROM kaizens "
-                            "WHERE TRIM(IFNULL(part_machine, '')) <> ''"):
+                            "WHERE TRIM(IFNULL(part_machine, '')) <> '' AND status = 'Approved'"):
         if row[0].lower() not in have:
             order += 1
             conn.execute("INSERT INTO machines(name, cell_id, sort_order) VALUES (?, ?, ?)",

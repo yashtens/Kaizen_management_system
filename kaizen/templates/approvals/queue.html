@@ -26,7 +26,7 @@
         <div class="ac-head">
           <label class="form-check-label d-flex gap-2 align-items-start mb-0">
             {% if bulk %}<input type="checkbox" class="form-check-input mt-1 bulk-check" name="ids" value="{{ k.id }}" form="bulkForm"
-                   aria-label="{{ _('Tick {no} for bulk approval', no=k.kaizen_no) }}">{% endif %}
+                   aria-label="{{ _('Tick {no} for bulk approval', no=k.kaizen_no) }}"><input type="hidden" name="rv_{{ k.id }}" value="{{ k.row_version }}" form="bulkForm">{% endif %}
             <span><a class="ac-no" href="{{ url_for('kaizens.view', kid=k.id) }}" title="{{ _('Open full kaizen') }}">{{ k.kaizen_no }}</a>
               <span class="ac-meta d-block">{{ k.cell_name }} · {{ k.impl_date|d }} · {{ _('by') }} {{ k.implemented_by }}{% if k.team_members %}, {{ k.team_members }}{% endif %}</span></span>
           </label>
@@ -46,6 +46,7 @@
         </dl>
         <form method="post" class="ac-actions js-decide">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="rv" value="{{ k.row_version }}">
           <input class="form-control" name="remarks" maxlength="1000" placeholder="{{ _('Remarks (required to return)') }}" aria-label="{{ _('Remarks for {no}', no=k.kaizen_no) }}"{{ ' data-voice' if voice_typing_on() }}>
           {% if locked %}
           <button type="button" class="btn btn-success approve-locked" disabled aria-disabled="true" aria-describedby="lock_{{ k.id }}">{{ icon('lock', 16) }} {{ approve_text(k) }}</button>
@@ -65,9 +66,9 @@
 
 <ul class="nav nav-pills mb-3" role="tablist">
   <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabNew" type="button" role="tab" aria-controls="tabNew" aria-selected="true">
-    {{ _('Waiting for final approval') if final else _('Waiting for your approval') }} <span class="tab-count{{ ' is-zero' if not pending }}">{{ pending|length }}</span></button></li>
+    {{ _('Waiting for final approval') if final else _('Waiting for your approval') }} <span class="tab-count{{ ' is-zero' if not pending }}">{{ pending_total }}</span></button></li>
   {% if final %}<li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabHod" type="button" role="tab" aria-controls="tabHod" aria-selected="false">
-    {{ _('Waiting for HOD') }} <span class="tab-count{{ ' is-zero' if not at_hod }}">{{ at_hod|length }}</span></button></li>{% endif %}
+    {{ _('Waiting for HOD') }} <span class="tab-count{{ ' is-zero' if not at_hod }}">{{ at_hod_total }}</span></button></li>{% endif %}
   <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tabCorr" type="button" role="tab" aria-controls="tabCorr" aria-selected="false">
     {{ _('Correction requests') }} <span class="tab-count{{ ' is-zero' if not corrections }}">{{ corrections|length }}</span></button></li>
 </ul>
@@ -88,6 +89,7 @@
       <button class="btn btn-success" id="bulkBtn" disabled>{{ icon('check', 16) }} {{ _('Approve ticked') }}</button>
     </form>
     {% endif %}
+    {% if pending_total > pending|length %}<div class="alert alert-info small">{{ _('Showing the oldest {shown} of {total} waiting kaizens – please handle these first. The next ones appear here as you go.', shown=pending|length, total=pending_total) }}</div>{% endif %}
     {% for k in pending %}
     {{ approve_card(k, true) }}
     {% else %}
@@ -102,6 +104,7 @@
   <!-- Still with the HOD: Admin can look, return or edit, but not approve yet -->
   <div class="tab-pane fade" id="tabHod" role="tabpanel">
     <p class="small text-muted">{{ _('These kaizens have not been approved by their HOD yet. The Approve button stays locked until the HOD approves; then the kaizen moves to “Waiting for final approval” with a green tick.') }}</p>
+    {% if at_hod_total > at_hod|length %}<div class="alert alert-info small">{{ _('Showing the oldest {shown} of {total} waiting kaizens – please handle these first. The next ones appear here as you go.', shown=at_hod|length, total=at_hod_total) }}</div>{% endif %}
     {% for k in at_hod %}
     {{ approve_card(k, false, true) }}
     {% else %}

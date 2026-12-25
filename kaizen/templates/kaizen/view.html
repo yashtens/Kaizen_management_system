@@ -14,7 +14,7 @@
 </div>
 <div class="page-head d-print-none">
   <div class="min-w-0">
-    <nav class="crumbs" aria-label="{{ _('Breadcrumb') }}"><a href="{{ url_for('register.index') }}">{{ _('Register') }}</a><span aria-hidden="true">›</span><span>{{ k.kaizen_no or _('Draft') }}</span></nav>
+    <nav class="crumbs" aria-label="{{ _('Breadcrumb') }}">{% if g.user.role == 'worker' %}<a href="{{ url_for('kaizens.my') }}">{{ _('My Kaizens') }}</a>{% else %}<a href="{{ url_for('register.index') }}">{{ _('Register') }}</a>{% endif %}<span aria-hidden="true">›</span><span>{{ k.kaizen_no or _('Draft') }}</span></nav>
     <h1 class="page-title">{{ k.kaizen_no or _('Draft kaizen') }} {{ status_badge(k.status, k) }}
       {% if k.imported %}<span class="tag-soft">{{ icon('upload', 12) }}{{ _('Imported') }}</span>{% endif %}</h1>
     <p class="page-sub">{{ k.part_machine or '' }}{% if k.cell_name %} · {{ k.cell_name }}{% endif %}</p>
@@ -22,7 +22,7 @@
   <div class="page-actions">
     {% if can_edit %}<a class="btn btn-primary" href="{{ url_for('kaizens.edit', kid=k.id) }}">{{ icon('edit', 16) }} {{ _('Edit') }}</a>{% endif %}
     {% if can_correct %}<a class="btn btn-warning" href="{{ url_for('kaizens.correction', kid=k.id) }}">{{ _('Request Correction') }}</a>{% endif %}
-    {% if k.status == 'Approved' %}<a class="btn btn-outline-primary" href="{{ url_for('kaizens.new', copy=k.id) }}">{{ _('Copy for HD') }}</a>{% endif %}
+    {% if k.status == 'Approved' %}<a class="btn btn-outline-primary" href="{{ url_for('kaizens.new', copy_id=k.id) }}">{{ _('Copy for HD') }}</a>{% endif %}
     <button type="button" class="btn btn-outline-secondary" onclick="window.print()">{{ icon('file', 16) }} {{ _('Print sheet') }}</button>
     {% if can_delete %}
     <form method="post" action="{{ url_for('kaizens.delete', kid=k.id) }}" data-confirm="{{ _('Delete this kaizen? This cannot be undone.') }}"
@@ -66,6 +66,7 @@
   <form method="post" class="d-flex flex-wrap gap-2 align-items-start">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="back" value="{{ url_for('kaizens.view', kid=k.id) }}">
+    <input type="hidden" name="rv" value="{{ k.row_version }}">
     <textarea class="form-control" name="remarks" rows="1" placeholder="{{ _('Remarks (required to return)') }}" maxlength="1000"{{ ' data-voice' if voice_typing_on() }}></textarea>
     {% if approve_locked %}
     <button type="button" class="btn btn-success btn-lg approve-locked" disabled aria-disabled="true" aria-describedby="lockHint">{{ icon('lock', 16) }} {{ _('Final approve') }}</button>

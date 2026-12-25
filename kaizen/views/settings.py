@@ -21,7 +21,7 @@ from ..helpers import (audit, clean_text, current_fy, fy_label, fy_months, is_va
 from ..kaizen_service import fy_choices
 from .. import helpers, i18n
 from ..i18n import _
-from ..permissions import DEPT_ROLES, LOGIN_TYPES, MANAGER_ROLES, ROLE_LABELS, SUPERVISOR, roles_required
+from ..permissions import DEPT_ROLES, LOGIN_TYPES, MANAGER_ROLES, ROLE_LABELS, SUPERVISOR, WORKER, roles_required
 
 bp = Blueprint("settings", __name__, url_prefix="/settings")
 
@@ -296,10 +296,26 @@ def _role_choices(current=None):
     Supervisor is stored as 'employee'. The old role 'coordinator' is kept only for the account
     that already has it, so its other details can still be saved.
     """
+    if current == WORKER:
+        return [WORKER]           # an Employee login stays an Employee login (given by a Supervisor)
     roles = list(LOGIN_TYPES) if _is_admin() else [SUPERVISOR, "hod"]
     if current and current not in roles and _is_admin():
         roles.append(current)
     return [r for r in ROLE_LABELS if r in roles]
+
+
+def _supervisors():
+    """Active Supervisor logins with a department - an Employee login can be moved to one of them."""
+    return query("SELECT u.id, u.name, u.emp_code, u.cell_id, c.name AS cell_name FROM users u "
+                 "LEFT JOIN cells c ON c.id = u.cell_id WHERE u.role = ? AND u.active = 1 "
+                 "AND u.cell_id IS NOT NULL AND IFNULL(u.signup_status, '') <> 'Deleted' ORDER BY u.name",
+                 (SUPERVISOR,))
+
+
+def _employee_count(supervisor_id):
+    """Employee logins (not deleted) that a Supervisor gave."""
+    return query("SELECT COUNT(*) FROM users WHERE role = ? AND supervisor_id = ? "
+                 "AND IFNULL(signup_status, '') <> 'Deleted'", (WORKER, supervisor_id), one=True)[0]
 
 
 def _check_can_manage(target):
@@ -321,7 +337,8 @@ def users():
         where.append("u.role = ?")
         params.append(role)
     where.append("IFNULL(u.signup_status, '') <> 'Deleted'")      # deleted logins are not listed
-    rows = query("SELECT u.*, c.name AS cell_name FROM users u LEFT JOIN cells c ON c.id = u.cell_id "
+    rows = query("SELECT u.*, c.name AS cell_name, s.name AS supervisor_name, s.active AS supervisor_active "
+                 "FROM users u LEFT JOIN cells c ON c.id = u.cell_id LEFT JOIN users s ON s.id = u.supervisor_id "
                  f"WHERE {' AND '.join(where)} ORDER BY u.active DESC, u.name", params)
     return render_template("settings/users.html", rows=rows, q=q, role=role)
 
@@ -340,6 +357,20 @@ def _read_user_form(existing=None):
     d["role"] = request.form.get("role", "hod")
     if d["role"] not in _role_choices(existing["role"] if existing is not None else None):
         errors.append(_("You cannot give this role."))
+    if d["role"] == WORKER and (existing is None or existing["role"] != WORKER):
+        return d, errors          # refused above: only a Supervisor gives an Employee login
+    if d["role"] == WORKER:
+        # Employee login: works under one Supervisor and always in that Supervisor's department
+        sup = to_id(request.form.get("supervisor_id"))
+        sup_row = next((s for s in _supervisors() if s["id"] == sup), None)
+        if sup_row is None:
+            errors.append(_("Choose the Supervisor this employee works under."))
+            d["supervisor_id"], d["cell_id"] = existing["supervisor_id"], existing["cell_id"]
+        else:
+            d["supervisor_id"], d["cell_id"] = sup_row["id"], sup_row["cell_id"]
+        d["can_download"] = 0
+        d["active"] = 1 if request.form.get("active") else 0
+        return d, errors
     cell = to_id(request.form.get("cell_id"))
     d["cell_id"] = cell if cell and query("SELECT 1 FROM cells WHERE id = ?", (cell,), one=True) else None
     if d["role"] == "hod" and not d["cell_id"]:
@@ -395,8 +426,10 @@ def user_edit(uid):
             if len(new_pw) < current_app.config["MIN_PASSWORD_LENGTH"]:
                 flash(_("Password too short."), "danger")
                 return redirect(url_for("settings.user_edit", uid=uid))
+            # session_version + 1: anybody still logged in with the old password is logged out
             execute("UPDATE users SET password_hash = ?, must_change_password = 1, failed_logins = 0, "
-                    "locked_until = NULL WHERE id = ?", (generate_password_hash(new_pw), uid))
+                    "locked_until = NULL, session_version = session_version + 1 WHERE id = ?",
+                    (generate_password_hash(new_pw), uid))
             execute("UPDATE password_requests SET status = 'Done', handled_by = ?, handled_at = ? "
                     "WHERE emp_code = ? AND status = 'Pending'", (g.user["id"], now_str(), target["emp_code"]))
             audit("reset_password", "user", uid, {"emp_code": target["emp_code"]})
@@ -407,6 +440,10 @@ def user_edit(uid):
         d, errors = _read_user_form(existing=target)
         if uid == g.user["id"] and (d.get("active") == 0 or d["role"] != target["role"]):
             errors.append(_("You cannot deactivate yourself or change your own role."))
+        team = _employee_count(uid) if target["role"] == SUPERVISOR else 0
+        if team and d["role"] != SUPERVISOR:
+            errors.append(_("{name} still has {n} employee login(s). Move them to another Supervisor first "
+                            "(open each employee login and choose the new Supervisor).", name=target["name"], n=team))
         if errors:
             for e in errors:
                 flash(e, "danger")
@@ -415,12 +452,25 @@ def user_edit(uid):
             d["signup_status"] = None          # activating a self sign-up = approving it
         changes = {k: [target[k], v] for k, v in d.items() if target[k] != v}
         if changes:
-            execute(f"UPDATE users SET {', '.join(f'{k} = ?' for k in d)} WHERE id = ?", (*d.values(), uid))
-            audit("edit", "user", uid, changes)
+            execute(f"UPDATE users SET {', '.join(f'{k} = ?' for k in d)} WHERE id = ?", (*d.values(), uid),
+                    commit=False)
+            audit("edit", "user", uid, changes, commit=False)
+            if team and "cell_id" in changes:
+                # the Supervisor's employees move to the new department with them
+                execute("UPDATE users SET cell_id = ? WHERE role = ? AND supervisor_id = ?",
+                        (d["cell_id"], WORKER, uid), commit=False)
+                audit("edit", "user", uid, {"employees_moved_to_cell": d["cell_id"], "employees": team},
+                      commit=False)
+            get_db().commit()
         flash(_("User saved."), "success")
         return redirect(url_for("settings.users"))
+    supervisor = None
+    if target["supervisor_id"]:
+        supervisor = query("SELECT id, name, active FROM users WHERE id = ?", (target["supervisor_id"],), one=True)
     return render_template("settings/user_form.html", u=target, new=False, roles=_role_choices(target["role"]),
-                           cells=_cells(include_inactive=True))
+                           cells=_cells(include_inactive=True), supervisors=_supervisors(),
+                           supervisor=supervisor,
+                           team_count=_employee_count(uid) if target["role"] == SUPERVISOR else 0)
 
 
 def _user_links(uid):
@@ -448,6 +498,11 @@ def user_delete(uid):
     _check_can_manage(target)
     if uid == g.user["id"]:
         flash(_("You cannot delete your own login."), "danger")
+        return redirect(url_for("settings.user_edit", uid=uid))
+    team = _employee_count(uid) if target["role"] == SUPERVISOR else 0
+    if team:
+        flash(_("{name} still has {n} employee login(s). Move them to another Supervisor first "
+                "(open each employee login and choose the new Supervisor).", name=target["name"], n=team), "danger")
         return redirect(url_for("settings.user_edit", uid=uid))
     if target["role"] == "admin" and query("SELECT COUNT(*) FROM users WHERE role = 'admin' AND active = 1 "
                                            "AND id <> ?", (uid,), one=True)[0] == 0:
@@ -617,8 +672,27 @@ def _import_users(file, init_pw):
             can_dl = 1 if role in DEPT_ROLES else 0
         existing = query("SELECT * FROM users WHERE emp_code = ?", (code,), one=True)
         if existing:
+            if existing["role"] == WORKER:
+                errors.append(_("Row {n}: {code} is an Employee login given by a Supervisor – not changed.",
+                                n=n, code=code))
+                continue
             if existing["role"] in MANAGER_ROLES and not _is_admin():
                 errors.append(_("Row {n}: {code} is a Coordinator/Admin account – not changed.", n=n, code=code))
+                continue
+            # the same rules as on the Logins page
+            if role != existing["role"]:
+                if existing["id"] == g.user["id"]:
+                    errors.append(_("Row {n}: you cannot change your own role – row skipped.", n=n))
+                    continue
+                if existing["role"] == "admin" and existing["active"] and query(
+                        "SELECT COUNT(*) FROM users WHERE role = 'admin' AND active = 1 AND id <> ?",
+                        (existing["id"],), one=True)[0] == 0:
+                    errors.append(_("Row {n}: {code} is the only Admin – role not changed.", n=n, code=code))
+                    continue
+            team = _employee_count(existing["id"]) if existing["role"] == SUPERVISOR else 0
+            if team and role != SUPERVISOR:
+                errors.append(_("Row {n}: {code} still has {count} employee login(s) – role not changed. Move "
+                                "them to another Supervisor first.", n=n, code=code, count=team))
                 continue
             new_vals = {"name": name, "cell_id": cell_id, "role": role}
             if _is_admin():
@@ -628,6 +702,12 @@ def _import_users(file, init_pw):
                 execute(f"UPDATE users SET {', '.join(f'{k} = ?' for k in new_vals)} WHERE id = ?",
                         (*new_vals.values(), existing["id"]), commit=False)
                 audit("edit", "user", existing["id"], {"source": "bulk import", **changes}, commit=False)
+                if team and "cell_id" in changes:
+                    # the Supervisor's employees move to the new department with them
+                    execute("UPDATE users SET cell_id = ? WHERE role = ? AND supervisor_id = ?",
+                            (cell_id, WORKER, existing["id"]), commit=False)
+                    audit("edit", "user", existing["id"], {"employees_moved_to_cell": cell_id, "employees": team},
+                          commit=False)
                 updated += 1
         else:
             uid = execute("INSERT INTO users(emp_code, name, cell_id, role, can_download, password_hash, "

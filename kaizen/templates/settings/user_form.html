@@ -24,6 +24,20 @@
       <label class="form-label req" for="name">{{ _('Name') }}</label>
       <input class="form-control form-control-lg" id="name" name="name" required maxlength="80" value="{{ u['name'] if u['name'] else '' }}">
     </div>
+    {% if u['role'] == 'worker' %}
+    {# Employee login: given by a Supervisor; its department is always the Supervisor's department #}
+    <div class="col-md-6">
+      <label class="form-label req" for="supervisor_id">{{ _('Works under Supervisor') }}</label>
+      <select class="form-select form-select-lg" id="supervisor_id" name="supervisor_id" aria-describedby="supHelp">
+        {% if not supervisor or not supervisor.active %}<option value="">{{ _('-- Select --') }}</option>{% endif %}
+        {% for s in supervisors %}
+        <option value="{{ s.id }}" {{ 'selected' if s.id == u['supervisor_id'] }}>{{ s.name }} ({{ s.emp_code }}) · {{ s.cell_name }}</option>
+        {% endfor %}
+      </select>
+      <div class="form-text" id="supHelp">{{ _('The department follows the Supervisor.') }}
+        {% if supervisor and not supervisor.active %}<span class="text-danger">{{ _('The current Supervisor ({name}) has no active login – choose a new one.', name=supervisor.name) }}</span>{% endif %}</div>
+    </div>
+    {% else %}
     <div class="col-md-6">
       <label class="form-label" for="cell_id">{{ _('Department') }}</label>
       <select class="form-select form-select-lg" id="cell_id" name="cell_id">
@@ -33,6 +47,7 @@
         {% endfor %}
       </select>
     </div>
+    {% endif %}
     <div class="col-md-6">
       <label class="form-label" for="role">{{ _('Role') }}</label>
       <select class="form-select form-select-lg" id="role" name="role">
@@ -50,7 +65,9 @@
   </div>
   <h2 class="form-section mt-4">{{ _('Access') }}</h2>
   <div class="d-flex flex-column gap-2">
-    {% if g.user.role == 'admin' %}
+    {% if u['role'] == 'worker' %}
+    <div class="small text-muted">{{ _('An Employee login only fills kaizens and sees its own kaizens. It cannot download.') }}</div>
+    {% elif g.user.role == 'admin' %}
     <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" name="can_download" value="1" id="can_download"
            {{ 'checked' if u['can_download'] and u['can_download'] not in ('0', 0) }}> <label class="form-check-label" for="can_download">{{ _('Can download / export') }}</label></div>
     {% else %}
@@ -61,6 +78,10 @@
       <label class="form-check-label" for="active">{{ _('Active (can log in)') }}</label></div>
     {% endif %}
   </div>
+  {% if team_count %}
+  <div class="alert alert-info small mt-3 mb-0">{{ _('{n} employee login(s) work under this Supervisor. They move with the Supervisor to a new department.', n=team_count) }}
+    <a href="{{ url_for('settings.users', role='worker', q='') }}">{{ _('Show them') }}</a></div>
+  {% endif %}
   <div class="mt-4 d-flex gap-2"><button class="btn btn-primary btn-lg">{{ icon('check', 18) }} {{ _('Save') }}</button>
     <a class="btn btn-link btn-lg" href="{{ url_for('settings.users') }}">{{ _('Cancel') }}</a></div>
 </form>

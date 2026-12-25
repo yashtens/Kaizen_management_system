@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header with context %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ _('Add employee login') if new else _('Edit login') }}{% endblock %}
+{% block content %}
+{{ page_header(_('Add employee login') if new else u['name'],
+   _('The employee works in your department ({dept}). They can only fill kaizens and see their own kaizens.', dept=g.user.cell_name or '–') if new else _('Employee code') ~ ' ' ~ u['emp_code'],
+   crumbs=[(_('Employees'), url_for('team.index'))]) }}
+
+<div class="row g-3">
+<div class="col-lg-8">
+<form method="post" class="card card-body" data-dirty-guard>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="op" value="save">
+  <h2 class="form-section">{{ _('Employee details') }}</h2>
+  <div class="row g-3">
+    {% if new %}
+    <div class="col-md-4">
+      <label class="form-label req" for="emp_code">{{ _('Employee code') }}</label>
+      <input class="form-control form-control-lg" id="emp_code" name="emp_code" required maxlength="30" value="{{ u.get('emp_code', '') }}" autocomplete="off">
+    </div>
+    {% endif %}
+    <div class="col-md-8">
+      <label class="form-label req" for="name">{{ _('Name') }}</label>
+      <input class="form-control form-control-lg" id="name" name="name" required maxlength="80" value="{{ u['name'] if u['name'] else '' }}">
+    </div>
+    <div class="col-md-6">
+      <span class="form-label d-block">{{ _('Department') }}</span>
+      <div class="form-control form-control-lg bg-light">{{ icon('lock', 15) }} {{ g.user.cell_name or '–' }}</div>
+    </div>
+    {% if new %}
+    <div class="col-md-6">
+      <label class="form-label" for="password">{{ _('Initial password') }}</label>
+      <input class="form-control form-control-lg" id="password" name="password" type="password" minlength="6" autocomplete="new-password"
+             data-pw data-pw-strength aria-describedby="pwHelp">
+      <div class="form-text" id="pwHelp">{{ _('Leave blank to create one automatically. The employee must change it at first login.') }}</div>
+    </div>
+    {% endif %}
+  </div>
+  {% if not new %}
+  <h2 class="form-section mt-4">{{ _('Access') }}</h2>
+  <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" name="active" value="1" id="active" {{ 'checked' if u['active'] }}>
+    <label class="form-check-label" for="active">{{ _('Active (can log in)') }}</label></div>
+  {% endif %}
+  <div class="mt-4 d-flex flex-wrap gap-2"><button class="btn btn-primary btn-lg">{{ icon('check', 18) }} {{ _('Save') }}</button>
+    <a class="btn btn-link btn-lg" href="{{ url_for('team.index') }}">{{ _('Cancel') }}</a>
+    {% if new %}<a class="btn btn-link btn-lg ms-auto" href="{{ url_for('team.bulk') }}">{{ icon('users', 16) }} {{ _('Add many at once') }}</a>{% endif %}</div>
+</form>
+</div>
+
+{% if not new %}
+<div class="col-lg-4">
+<form method="post" class="card card-body" data-confirm="{{ _('Reset password for {name}? They will have to set a new one at next login.', name=u['name']) }}"
+      data-confirm-ok="{{ _('Reset password') }}" data-confirm-tone="warning">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="op" value="reset">
+  <div class="d-flex gap-2 align-items-center mb-2"><span class="soft-ico amber">{{ icon('key', 20) }}</span><h2 class="h6 fw-bold mb-0">{{ _('Reset password') }}</h2></div>
+  <p class="small text-muted">{{ _('Give the employee a temporary password. Leave blank to create one automatically.') }}</p>
+  <input class="form-control mb-2" name="new_password" placeholder="{{ _('New temporary password (blank = auto)') }}" autocomplete="new-password" aria-label="{{ _('New temporary password') }}">
+  <button class="btn btn-warning">{{ _('Reset') }}</button>
+</form>
+<div class="card card-body mt-3 small text-muted">
+  {{ _('To stop this login, switch off "Active". Admin can delete a login for good.') }}
+</div>
+</div>
+{% endif %}
+</div>
+{% endblock %}

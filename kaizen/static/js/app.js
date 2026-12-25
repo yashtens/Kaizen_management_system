@@ -196,11 +196,11 @@ AFPL.initSearch = function () {
   function draw(pageHits, kaizens, loading) {
     var h = '';
     if (pageHits.length) {
-      h += '<li class="sr-head">Pages</li>';
+      h += '<li class="sr-head">' + AFPL.esc(T('Pages')) + '</li>';
       pageHits.forEach(function (p) { h += '<li><a role="option" href="' + esc(p.url) + '"><span class="sr-ico">' + ICO_PAGE + '</span><span>' + esc(p.title) + '</span></a></li>'; });
     }
     if (kaizens.length) {
-      h += '<li class="sr-head">Approved kaizens</li>';
+      h += '<li class="sr-head">' + AFPL.esc(T('Approved kaizens')) + '</li>';
       kaizens.forEach(function (k) {
         var url = body.dataset.kaizenUrl.replace(/0$/, String(k.id));
         h += '<li><a role="option" href="' + esc(url) + '"><span class="sr-ico">' + ICO_KZ + '</span><span>' + esc(k.kaizen_no || ('#' + k.id)) +
@@ -505,7 +505,7 @@ AFPL.suggest = function (input, list, url, mapFn) {
   input.addEventListener('input', AFPL.debounce(function () {
     var q = input.value.trim();
     if (q.length < 2) return;
-    fetch(url + '?q=' + encodeURIComponent(q), { credentials: 'same-origin' })
+    fetch(url + (url.indexOf('?') >= 0 ? '&' : '?') + 'q=' + encodeURIComponent(q), { credentials: 'same-origin' })
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (items) {
         list.innerHTML = '';

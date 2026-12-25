@@ -80,9 +80,20 @@ def create_app(test_config=None):
     from .views.settings import bp as settings_bp
     from .views.audit import bp as audit_bp
     from .views.imports import bp as imports_bp
+    from .views.team import bp as team_bp
     for bp in (auth_bp, home_bp, kaizens_bp, approvals_bp, register_bp,
-               dashboard_bp, reports_bp, settings_bp, audit_bp, imports_bp):
+               dashboard_bp, reports_bp, settings_bp, audit_bp, imports_bp, team_bp):
         app.register_blueprint(bp)
+
+    # ---- an Employee login (given by a Supervisor) may only fill and see own kaizens.
+    # Checked here for every request, so no page is forgotten - also pages added later.
+    from .permissions import is_worker, worker_may_open
+
+    @app.before_request
+    def employee_pages_only():
+        u = g.get("user")
+        if u is not None and is_worker(u) and request.endpoint and not worker_may_open(request.endpoint):
+            abort(403)
 
     # ---- CSRF check for every form POST
     @app.before_request
@@ -92,12 +103,42 @@ def create_app(test_config=None):
             if not token or token != session.get("_csrf"):
                 abort(400, "This form has expired. Please go back, reload the page and try again.")
 
+    # ---- static files (CSS, scripts, logos): each link carries the file's version (?v=...), so the
+    # browser may keep the file for a year and only downloads it again after it really changed.
+    # This makes every page after the first one much faster on phones and factory Wi-Fi.
+    static_versions = {}
+
+    @app.url_defaults
+    def static_file_version(endpoint, values):
+        if endpoint != "static" or "v" in values or not values.get("filename"):
+            return
+        name = values["filename"]
+        path = os.path.join(app.static_folder, name)
+        try:
+            mtime = os.stat(path).st_mtime_ns
+        except OSError:
+            return
+        known = static_versions.get(name)
+        if known is None or known[0] != mtime:
+            static_versions[name] = known = (mtime, format(mtime // 1_000_000, "x"))
+        values["v"] = known[1]
+
     # ---- standard browser protections on every page
     @app.after_request
     def security_headers(resp):
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")       # browser must not guess file types
         resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")           # no showing the portal inside other sites
         resp.headers.setdefault("Referrer-Policy", "same-origin")          # kaizen links are not sent to other sites
+        if request.endpoint == "static":
+            if request.args.get("v") and resp.status_code in (200, 304):
+                resp.cache_control.no_cache = None
+                resp.cache_control.public = True
+                resp.cache_control.max_age = 31536000                      # one year: the link changes with the file
+                resp.cache_control.immutable = True
+        elif g.get("user") is not None and request.endpoint != "kaizens.photo":
+            # Pages after login are never kept by the browser or any proxy: after "Log out" on a shared
+            # shop-floor PC, the Back button cannot show the previous person's pages.
+            resp.headers["Cache-Control"] = "no-store"
         return resp
 
     # ---- values available in every template
@@ -121,8 +162,13 @@ def create_app(test_config=None):
         signups = 0
         if user is not None and is_manager(user):
             signups = db.query("SELECT COUNT(*) FROM users WHERE signup_status = 'Pending'", one=True)[0]
+        supervisor_name = None
+        if user is not None and user["role"] == "worker" and user["supervisor_id"]:
+            row = db.query("SELECT name FROM users WHERE id = ?", (user["supervisor_id"],), one=True)
+            supervisor_name = row["name"] if row else None
         lang = i18n.current_lang()
         return dict(
+            supervisor_name=supervisor_name,
             csrf_token=csrf_token, pending_count=pending, signup_count=signups, ROLE_LABELS=ROLE_LABELS,
             STATUS_COLOURS=helpers.STATUS_COLOURS, PQCDSM=helpers.PQCDSM,
             PQCDSM_LABELS=helpers.PQCDSM_LABELS,

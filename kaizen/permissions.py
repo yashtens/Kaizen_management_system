@@ -9,8 +9,13 @@ Logins: THREE TYPES, and only Admin gives them out (no self sign-up).
   Supervisor - (added 2026-12-23) fills kaizens of the OWN department only. Sees Home, New kaizen,
                My Kaizens, Register, Dashboard, Reports (own department) and Import Excel
                (own department rows, sent to the HOD - never approved straight away). No approvals.
-  Stored role values: 'employee' (= Supervisor; the database only allows the old role names,
-  and 'employee' was the Supervisor role from the start), 'hod', 'admin'.
+  Employee   - (added 2026-12-23) a shop-floor employee working under ONE Supervisor. Only that
+               Supervisor gives the login (menu "Employees"); Admin can edit, move or delete it.
+               An Employee only fills kaizens and sees their OWN kaizens (Home, New kaizen,
+               My Kaizens) - no Register, Dashboard, Reports or anybody else's data.
+               Their kaizens go the normal way: HOD of the department first, then Admin.
+  Stored role values: 'employee' (= Supervisor; 'employee' was the Supervisor role from the start),
+  'worker' (= Employee login), 'hod', 'admin'.
     'coordinator' = old plant-wide account, works like Admin, not offered for new logins.
 
 Approval chain for a submitted kaizen (status stays 'Submitted' until the last step):
@@ -31,14 +36,17 @@ from .i18n import _
 
 ROLE_LABELS = {
     "employee": "Supervisor",                 # stored as 'employee' (see above)
+    "worker": "Employee",                     # Employee login, given by a Supervisor
     "hod": "HOD (Department super admin)",
     "coordinator": "Kaizen coordinator",      # old accounts only - not offered for new logins
     "admin": "Admin",
 }
 SUPERVISOR = "employee"                       # stored role value of a Supervisor login
-LOGIN_TYPES = (SUPERVISOR, "hod", "admin")    # the only roles that can be given to a login
-LOGIN_ROLES = (SUPERVISOR, "hod", "coordinator", "admin")  # roles allowed to log in (coordinator: old accounts)
+WORKER = "worker"                             # stored role value of an Employee login
+LOGIN_TYPES = (SUPERVISOR, "hod", "admin")    # roles Admin gives on the Logins page (Employees: by their Supervisor)
+LOGIN_ROLES = (SUPERVISOR, WORKER, "hod", "coordinator", "admin")  # roles allowed to log in (coordinator: old accounts)
 DEPT_ROLES = (SUPERVISOR, "hod")              # these logins belong to one department
+OWN_DEPT_ENTRY = (SUPERVISOR, WORKER)         # kaizens always of the login's own department
 IMPORT_ROLES = ("admin", SUPERVISOR)          # may use Import Excel (a Supervisor: own department only)
 APPROVER_ROLES = ("hod", "coordinator", "admin")
 MANAGER_ROLES = ("coordinator", "admin")      # plant-wide rights, final approval
@@ -46,6 +54,17 @@ MANAGER_ROLES = ("coordinator", "admin")      # plant-wide rights, final approva
 # SQL: the kaizen's department has at least one active HOD (otherwise step 1 is waiting for Admin)
 HOD_EXISTS_SQL = ("EXISTS (SELECT 1 FROM users hx WHERE hx.role = 'hod' AND hx.active = 1 "
                   "AND hx.cell_id = {a}.cell_id)")
+
+
+# Pages an Employee login may open; everything else answers "Not allowed" (checked for every
+# request in create_app, so a typed address cannot reach the Register, Dashboard, reports...).
+WORKER_ENDPOINTS = {"home.index", "kaizens.new", "kaizens.edit", "kaizens.view", "kaizens.my",
+                    "kaizens.delete", "kaizens.correction", "kaizens.photo", "kaizens.part_suggestions",
+                    "kaizens.kaizen_search", "static"}
+
+
+def worker_may_open(endpoint):
+    return endpoint in WORKER_ENDPOINTS or endpoint.startswith("auth.")
 
 
 # ---------------------------------------------------------------- decorators
@@ -98,6 +117,17 @@ def is_supervisor(u):
     return u is not None and u["role"] == SUPERVISOR
 
 
+def is_worker(u):
+    """Employee login (works under a Supervisor): fills and sees own kaizens only."""
+    return u is not None and u["role"] == WORKER
+
+
+def is_team_kaizen(u, k):
+    """A kaizen entered by one of this Supervisor's Employee logins."""
+    return (is_supervisor(u) and "owner_supervisor_id" in k.keys()
+            and k["owner_supervisor_id"] is not None and k["owner_supervisor_id"] == u["id"])
+
+
 def is_manager(u):
     return u is not None and u["role"] in MANAGER_ROLES
 
@@ -108,8 +138,8 @@ def is_approver(u):
 
 def has_download(u):
     """Admin always; everyone else only if Admin ticked 'Download' for them."""
-    if u is None:
-        return False
+    if u is None or is_worker(u):
+        return False                     # an Employee login never downloads
     return u["role"] == "admin" or bool(u["can_download"])
 
 
@@ -178,12 +208,14 @@ def same_dept(u, k):
 
 
 def can_view(u, k):
+    if is_worker(u):
+        return is_own(u, k)              # an Employee sees only their own kaizens
     if k["status"] == "Approved":
         return True                      # approved kaizens are visible to all
     if k["status"] == "Draft":
         return is_own(u, k)              # drafts are private - even for coordinator/admin
-    if is_own(u, k) or is_manager(u):
-        return True
+    if is_own(u, k) or is_manager(u) or is_team_kaizen(u, k):
+        return True                      # a Supervisor may follow the kaizens of their Employees
     return u["role"] == "hod" and same_dept(u, k)
 
 
@@ -233,6 +265,17 @@ def can_return(u, k):
     if not (u["role"] == "hod" and same_dept(u, k)):
         return False
     return not (k["status"] == "Submitted" and hod_done(k))
+
+
+def can_copy(u, k):
+    """
+    'Copy from existing kaizen' (horizontal deployment on a similar machine / part):
+    any APPROVED kaizen - the plant's shared ideas, also for an Employee login, which still cannot
+    open other people's kaizen pages - plus every kaizen this person may open. Drafts: own only.
+    """
+    if k["status"] == "Draft":
+        return is_own(u, k)
+    return k["status"] == "Approved" or can_view(u, k)
 
 
 def can_delete(u, k):

@@ -43,7 +43,8 @@ CREATE TABLE IF NOT EXISTS users (
     name                  TEXT NOT NULL,
     password_hash         TEXT NOT NULL,
     role                  TEXT NOT NULL DEFAULT 'employee'
-                          CHECK (role IN ('employee', 'hod', 'coordinator', 'admin')),
+                          CHECK (role IN ('employee', 'hod', 'coordinator', 'admin', 'worker')),
+                          -- 'employee' = Supervisor login, 'worker' = Employee login (given by a Supervisor)
     cell_id               INTEGER REFERENCES cells(id),
     can_download          INTEGER NOT NULL DEFAULT 0,
     active                INTEGER NOT NULL DEFAULT 1,
@@ -53,6 +54,8 @@ CREATE TABLE IF NOT EXISTS users (
     last_login            TEXT,
     signup_status         TEXT,              -- 'Pending' = self sign-up waiting for approval
     lang                  TEXT,              -- screen language chosen at login: 'en' or 'hi'
+    supervisor_id         INTEGER REFERENCES users(id),   -- Employee login: the Supervisor who gave it
+    session_version       INTEGER NOT NULL DEFAULT 0,     -- +1 when the password changes: other browsers log out
     created_at            TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 
@@ -154,6 +157,13 @@ CREATE INDEX IF NOT EXISTS ix_kz_pillar   ON kaizens(pillar_id);
 CREATE INDEX IF NOT EXISTS ix_kz_owner    ON kaizens(owner_id);
 CREATE INDEX IF NOT EXISTS ix_kz_creator  ON kaizens(created_by);
 CREATE INDEX IF NOT EXISTS ix_kz_nofy     ON kaizens(no_fy, no_seq);
+-- Lists stay fast on a big register (measured on 25,000 kaizens: Register 170 ms -> under 1 ms)
+CREATE INDEX IF NOT EXISTS ix_kz_status_impl ON kaizens(status, impl_date, id);   -- Register, newest first
+CREATE INDEX IF NOT EXISTS ix_kz_impl     ON kaizens(impl_date, id);               -- Register, all statuses
+CREATE INDEX IF NOT EXISTS ix_kz_recent   ON kaizens(IFNULL(submitted_at, created_at), id);   -- Home: recent
+CREATE INDEX IF NOT EXISTS ix_kz_fy       ON kaizens(fy);                          -- list of years
+CREATE INDEX IF NOT EXISTS ix_kz_status_month ON kaizens(status, month_key, cell_id);  -- counts per month / year / dept
+CREATE INDEX IF NOT EXISTS ix_kz_latest_approved ON kaizens(status, IFNULL(approved_at, created_at), id);  -- Home: latest approved
 
 -- ---------- Correction requests (for approved kaizens) ----------
 CREATE TABLE IF NOT EXISTS correction_requests (

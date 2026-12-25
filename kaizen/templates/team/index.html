@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_header, status_badge with context %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ _('Employees') }}{% endblock %}
+{% block content %}
+{% call page_header(_('Employees'), _('Give a login to the employees working under you. They can only fill kaizens and see their own kaizens. Their kaizens go to the HOD and then to Admin for approval.'), count=rows|length) %}
+  {% if g.user.cell_id %}<a class="btn btn-outline-success" href="{{ url_for('team.bulk') }}">{{ icon('users', 16) }} {{ _('Add many at once') }}</a>
+  <a class="btn btn-success" href="{{ url_for('team.new') }}">{{ icon('plus', 16) }} {{ _('Add employee login') }}</a>{% endif %}
+{% endcall %}
+
+{% if not g.user.cell_id %}
+<div class="alert alert-warning">{{ _('Your login has no department. Please ask Admin to set it.') }}</div>
+{% endif %}
+
+<div class="card table-card mb-4">
+  {% if rows %}
+  <div class="table-tools">
+    <div class="table-search">{{ icon('search', 16) }}
+      <input class="form-control" placeholder="{{ _('Search code or name') }}" aria-label="{{ _('Search') }}"
+             data-table-search="#teamTable" data-count-target="#teamShown"></div>
+    <span class="small text-muted ms-auto">{{ _('Showing') }} <b id="teamShown">{{ rows|length }}</b></span>
+  </div>
+  <div class="table-responsive">
+  <table class="table table-hover align-middle mb-0" id="teamTable">
+    <thead><tr><th>{{ _('Employee') }}</th><th class="text-end">{{ _('Kaizens') }}</th><th class="text-end">{{ _('Approved') }}</th>
+      <th>{{ _('Status') }}</th><th>{{ _('Last login') }}</th><th></th></tr></thead>
+    <tbody>
+    {% for u in rows %}
+      <tr class="{{ 'text-muted' if not u.active }}" data-href="{{ url_for('team.edit', uid=u.id) }}">
+        <td><span class="d-flex align-items-center gap-2">
+          <span class="avatar sm">{{ (u.name or '?')[:1]|upper }}</span>
+          <span><span class="fw-semibold">{{ u.name }}</span><br><span class="small text-muted">{{ u.emp_code }}</span>
+          {% if u.asked_password %}<br><span class="badge text-bg-warning">{{ _('Asked for a new password') }}</span>{% endif %}</span></span></td>
+        <td class="text-end">{{ u.n_kaizens }}</td>
+        <td class="text-end">{{ u.n_approved }}</td>
+        <td><span class="state-dot {{ '' if u.active else 'off' }}">{{ _('Active') if u.active else _('Inactive') }}</span></td>
+        <td class="small text-nowrap">{{ u.last_login or '–' }}</td>
+        <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('team.edit', uid=u.id) }}">{{ _('Edit') }}</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <div class="empty-state"><span class="es-ico">{{ icon('users', 26) }}</span>
+    <div class="fw-semibold text-body">{{ _('No employee logins yet') }}</div>
+    <div class="small">{{ _('Tap “Add employee login” to give the first one.') }}</div>
+    {% if g.user.cell_id %}<a class="btn btn-sm btn-outline-success mt-2" href="{{ url_for('team.bulk') }}">{{ _('Add many at once') }}</a>{% endif %}</div>
+  {% endif %}
+</div>
+
+<section aria-labelledby="teamKzTitle">
+  <div class="section-title"><h2 id="teamKzTitle">{{ _('Latest kaizens of my employees') }}</h2></div>
+  <div class="card table-card">
+    {% if recent %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle recent-table mb-0">
+        <thead><tr>
+          <th scope="col">{{ _('Kaizen No.') }}</th><th scope="col">{{ _('Submitted on') }}</th>
+          <th scope="col">{{ _('Employee') }}</th><th scope="col">{{ _('Part / Machine') }}</th><th scope="col">{{ _('Status') }}</th>
+        </tr></thead>
+        <tbody>
+        {% for k in recent %}
+          <tr data-href="{{ url_for('kaizens.view', kid=k.id) }}">
+            <td class="rt-no"><a href="{{ url_for('kaizens.view', kid=k.id) }}">{{ k.kaizen_no or '–' }}</a></td>
+            <td class="text-nowrap">{{ ((k.submitted_at or k.created_at or '')[:10])|d }}</td>
+            <td>{{ k.entered_by_name or '' }}</td>
+            <td><div class="rt-part" title="{{ k.part_machine or '' }}">{{ k.part_machine or '' }}</div></td>
+            <td>{{ status_badge(k.status, k) }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state"><span class="es-ico">{{ icon('inbox', 26) }}</span>
+      <div class="fw-semibold text-body">{{ _('No submissions yet.') }}</div></div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

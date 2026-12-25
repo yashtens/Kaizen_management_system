@@ -97,15 +97,26 @@
 {% endif %}
 
 {% if not k %}
-<details class="card card-body mb-3 copy-box" {{ 'open' if v.get('copied_from_no') }}>
+<details class="card card-body mb-3 copy-box" {{ 'open' if v.get('copied_from_no') or v.get('copy_ref') }}>
   <summary class="fw-semibold">{{ _('Copy from existing kaizen (for HD on similar machine / part)') }}</summary>
   <form method="get" action="{{ url_for('kaizens.new') }}" class="d-flex gap-2 mt-2" role="search">
     <input class="form-control" name="copy" id="copySearch" list="copyList" placeholder="{{ _('Type kaizen no. or part name') }}"
-           autocomplete="off">
+           autocomplete="off" maxlength="80" value="{{ v.get('copy_ref', '') }}" aria-label="{{ _('Type kaizen no. or part name') }}">
     <datalist id="copyList"></datalist>
     <button class="btn btn-outline-primary">{{ _('Copy') }}</button>
   </form>
   {% if v.get('copied_from_no') %}<div class="small text-success mt-2">{{ _('Copied from {no}', no=v.copied_from_no) }}</div>{% endif %}
+  {% if v.get('copy_matches') %}
+  {# several kaizens match what was typed: the person chooses - never a silent guess #}
+  <div class="list-group mt-2" aria-label="{{ _('Choose the kaizen to copy') }}">
+    {% for m in v.copy_matches %}
+    <a class="list-group-item list-group-item-action" href="{{ url_for('kaizens.new', copy_id=m.id) }}">
+      <b>{{ m.kaizen_no }}</b>{% if m.legacy_no %} <span class="small text-muted">· {{ _('Old Excel no.') }} {{ m.legacy_no }}</span>{% endif %}
+      <span class="d-block small text-muted">{{ m.part_machine or '' }}{% if m.cell_name %} · {{ m.cell_name }}{% endif %}{% if m.impl_date %} · {{ m.impl_date|d }}{% endif %}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
 </details>
 {% endif %}
 
@@ -123,12 +134,12 @@
     <div class="row g-3">
       <div class="col-md-6">
         <label class="form-label req" for="cell_id">{{ _('Department') }}</label>
-        {% if g.user.role == 'employee' %}
-        {# A Supervisor fills kaizens of the own department only (also enforced on the server) #}
+        {% if g.user.role in ('employee', 'worker') %}
+        {# A Supervisor / Employee login fills kaizens of the own department only (also enforced on the server) #}
         <select class="form-select form-select-lg{{ invalid(errors, 'cell_id') }}" id="cell_id" name="cell_id" aria-describedby="cellLock">
           {{ options(cells|selectattr('id', 'equalto', g.user.cell_id)|list, g.user.cell_id) }}
         </select>
-        <div class="form-text" id="cellLock">{{ icon('lock', 13) }} {{ _('Your own department (Supervisor login).') }}</div>
+        <div class="form-text" id="cellLock">{{ icon('lock', 13) }} {{ _('Your own department (Supervisor login).') if g.user.role == 'employee' else _('Your own department.') }}</div>
         {% else %}
         <select class="form-select form-select-lg{{ invalid(errors, 'cell_id') }}" id="cell_id" name="cell_id">
           {{ options(cells, v.get('cell_id')) }}
@@ -467,7 +478,7 @@
 {% block scripts %}
 <script>AFPL.initKaizenForm({
   partsUrl: "{{ url_for('kaizens.part_suggestions') }}",
-  searchUrl: "{{ url_for('kaizens.kaizen_search') }}",
+  searchUrl: "{{ url_for('kaizens.kaizen_search', **{'for': 'copy'}) }}",
   maxPhotoBytes: {{ config.MAX_PHOTO_BYTES }},
   required: {{ required|tojson }}
 });</script>

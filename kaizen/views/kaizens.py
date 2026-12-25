@@ -3,20 +3,22 @@ Kaizen pages: Add, Edit, View, Delete, My Kaizens, Request Correction,
 photo display and part-name suggestions.
 """
 import math
+import sqlite3
 
 from flask import (Blueprint, abort, current_app, flash, g, jsonify, redirect,
                    render_template, request, send_from_directory, session, url_for)
 
 from ..db import execute, get_db, query
-from ..helpers import audit, diff, now_str, page_number, to_id, today
+from ..helpers import audit, diff, is_local_url, now_str, page_number, to_id, today
 from ..i18n import _
 from ..kaizen_service import (HD_STATUS_CHOICES, KAIZEN_SELECT, MAX_HD_ROWS, METRICS, PHOTO_NAME_RE,
+                              find_copy_sources, like_pattern,
                               REQUIRED_FIELDS, assign_number, delete_photo, get_hd_plan, get_kaizen,
-                              masters, metrics_labels, read_hd_plan, read_kaizen_form, save_hd_plan,
-                              save_photo)
+                              implementer_names, masters, metrics_labels, read_hd_plan, read_kaizen_form,
+                              save_hd_plan, save_photo)
 from ..permissions import (approve_locked, can_approve, can_delete, can_return, can_edit, can_request_correction, hod_done, hod_enters_own,
                            is_final_approver,
-                           can_view, is_own, login_required, roles_required)
+                           can_copy, can_view, is_own, is_worker, login_required, roles_required)
 
 bp = Blueprint("kaizens", __name__)
 
@@ -71,7 +73,7 @@ def _render_form(values, errors=None, k=None, correction=None):
         final_approver=is_final_approver(g.user),
         actions=_allowed_actions(g.user, k), approve_locked=k is not None and approve_locked(g.user, k), metrics=metrics_labels(), today=today().isoformat(),
         required=REQUIRED_FIELDS, hd_status_choices=HD_STATUS_CHOICES, max_hd_rows=MAX_HD_ROWS,
-        **masters())
+        worker_names=implementer_names(g.user), **masters())
 
 
 def _handle_photos(errors, existing=None):
@@ -161,17 +163,30 @@ def new():
     # ---- GET: empty form with sensible defaults
     values = {"impl_date": today().isoformat(), "owner_id": u["id"], "cell_id": u["cell_id"],
               "mp_worthy": "No", "hd_applicable": 0, "hd_implemented": 0, "pqcdsm": []}
+    if is_worker(u):
+        values["implemented_by"] = u["name"]      # an Employee fills in their own kaizen
     sticky = session.pop("sticky", None)
     if sticky and request.args.get("again"):
         values.update({k: v for k, v in sticky.items() if v})
 
-    copy_ref = (request.args.get("copy") or "").strip()
-    if copy_ref:
-        src = query(KAIZEN_SELECT + " WHERE k.kaizen_no = ? COLLATE NOCASE OR k.id = ?",
-                    (copy_ref, to_id(copy_ref) or -1), one=True)
-        if src is None or not can_view(u, src):
-            flash(_("Kaizen '{no}' not found.", no=copy_ref), "warning")
+    # "Copy for HD" button on a kaizen page -> copy_id (the kaizen's id);
+    # the "Copy from existing kaizen" box -> copy (what the person typed: kaizen no., old no., part name)
+    copy_id = to_id(request.args.get("copy_id"))
+    copy_ref = (request.args.get("copy") or "").strip()[:80]
+    if copy_id or copy_ref:
+        if copy_id:
+            one_row = query(KAIZEN_SELECT + " WHERE k.id = ?", (copy_id,), one=True)
+            found = [one_row] if one_row is not None and can_copy(u, one_row) else []
         else:
+            found = find_copy_sources(u, copy_ref)
+        if not found:
+            flash(_("Kaizen '{no}' not found.", no=copy_ref or copy_id), "warning")
+            values["copy_ref"] = copy_ref
+        elif len(found) > 1:
+            values["copy_ref"], values["copy_matches"] = copy_ref, found
+            flash(_("Several kaizens match '{typed}'. Choose the one to copy.", typed=copy_ref), "info")
+        else:
+            src = found[0]
             for f in COPY_FIELDS:
                 values[f] = src[f]
             values["pqcdsm"] = [x for x in (src["pqcdsm"] or "").split(",") if x]
@@ -315,20 +330,23 @@ def view(kid):
 MAX_BULK_DELETE = 500
 
 
-def _delete_kaizen(k):
-    """Delete one kaizen (its HD plan and correction requests go with it), log it, remove its photos.
-    Does not commit."""
+def _delete_kaizen(k, only_draft=False):
+    """Delete one kaizen (its HD plan and correction requests go with it) and log it. Does not commit.
+    only_draft: delete only while it is still a draft (it may have been submitted in another tab
+    a moment ago). Returns False when nothing was deleted."""
     snapshot = {key: k[key] for key in k.keys() if key not in ("before_photo", "after_photo")}
-    execute("DELETE FROM kaizens WHERE id = ?", (k["id"],), commit=False)
+    cur = get_db().execute("DELETE FROM kaizens WHERE id = ?" + (" AND status = 'Draft'" if only_draft else ""),
+                           (k["id"],))
+    if cur.rowcount != 1:
+        return False
     audit("delete", "kaizen", k["id"], snapshot, commit=False)
+    return True
 
 
 def _back(default):
     """Go back to the page the user came from (only pages of this portal), else to default."""
     nxt = request.form.get("next") or ""
-    if nxt.startswith("/") and not nxt.startswith("//") and "\\" not in nxt:
-        return redirect(nxt)
-    return redirect(default)
+    return redirect(nxt if is_local_url(nxt) else default)
 
 
 @bp.route("/kaizen/<int:kid>/delete", methods=["POST"])
@@ -337,7 +355,10 @@ def delete(kid):
     k = get_kaizen(kid)
     if not can_delete(g.user, k):
         abort(403)
-    _delete_kaizen(k)
+    if not _delete_kaizen(k, only_draft=g.user["role"] != "admin"):
+        get_db().rollback()
+        flash(_("This kaizen is no longer a draft, so it was not deleted."), "warning")
+        return _back(url_for("kaizens.my"))
     get_db().commit()
     delete_photo(k["before_photo"])
     delete_photo(k["after_photo"])
@@ -358,14 +379,15 @@ def bulk_delete():
         flash(_("Tick at least one kaizen to delete."), "warning")
         return _back(url_for("register.index"))
     rows = query(f"SELECT * FROM kaizens WHERE id IN ({','.join('?' for _ in ids)})", ids)
-    photos = []
+    photos, deleted = [], 0
     for k in rows:
-        _delete_kaizen(k)
-        photos += [k["before_photo"], k["after_photo"]]
+        if _delete_kaizen(k):                  # False: deleted by someone else a moment ago
+            deleted += 1
+            photos += [k["before_photo"], k["after_photo"]]
     get_db().commit()
     for name in photos:
         delete_photo(name)
-    flash(_("{n} kaizens deleted.", n=len(rows)), "success")
+    flash(_("{n} kaizens deleted.", n=deleted), "success")
     return _back(url_for("register.index"))
 
 
@@ -413,8 +435,13 @@ def correction(kid):
         if len(text) < 5:
             flash(_("Please write clearly what must be corrected."), "danger")
         else:
-            cid = execute("INSERT INTO correction_requests(kaizen_id, requested_by, request_text, created_at) "
-                          "VALUES (?, ?, ?, ?)", (kid, u["id"], text[:2000], now_str()), commit=False)
+            try:
+                cid = execute("INSERT INTO correction_requests(kaizen_id, requested_by, request_text, created_at) "
+                              "VALUES (?, ?, ?, ?)", (kid, u["id"], text[:2000], now_str()), commit=False)
+            except sqlite3.IntegrityError:          # sent twice at the same moment: one request is enough
+                get_db().rollback()
+                flash(_("A correction request for this kaizen is already waiting for the coordinator."), "info")
+                return redirect(url_for("kaizens.view", kid=kid))
             audit("correction_request", "kaizen", kid, {"request_id": cid, "text": text[:2000]}, commit=False)
             get_db().commit()
             flash(_("Correction request sent to the Kaizen coordinator."), "success")
@@ -428,7 +455,10 @@ def correction(kid):
 def photo(name):
     if not PHOTO_NAME_RE.match(name):
         abort(404)
-    return send_from_directory(current_app.config["UPLOAD_FOLDER"], name, max_age=86400)
+    resp = send_from_directory(current_app.config["UPLOAD_FOLDER"], name, max_age=86400)
+    resp.cache_control.public = False           # company photos: this browser only, never a shared cache
+    resp.cache_control.private = True
+    return resp
 
 
 @bp.route("/api/parts")
@@ -449,12 +479,26 @@ def part_suggestions():
 @bp.route("/api/kaizen-search")
 @login_required
 def kaizen_search():
-    """Find approved kaizens for 'Copy from existing kaizen'."""
-    q = (request.args.get("q") or "").strip()
+    """
+    Kaizens for the search box (Ctrl+K) and, with ?for=copy, for the 'Copy from existing kaizen' box.
+    Search box: approved kaizens (an Employee login: only their own - the results open the kaizen page).
+    Copy box: approved kaizens for everyone (also an Employee) plus the person's own kaizens.
+    """
+    q = (request.args.get("q") or "").strip()[:80]
     if len(q) < 2:
         return jsonify([])
-    rows = query("SELECT k.id, k.kaizen_no, k.part_machine, c.name AS cell FROM kaizens k "
-                 "LEFT JOIN cells c ON c.id = k.cell_id WHERE k.status = 'Approved' AND "
-                 "(k.kaizen_no LIKE ? OR k.part_machine LIKE ? OR k.idea LIKE ?) "
-                 "ORDER BY k.id DESC LIMIT 15", (f"%{q}%",) * 3)
+    me = (g.user["id"], g.user["id"])
+    if request.args.get("for") == "copy":
+        scope, scope_args = ("(k.status = 'Approved' OR (k.status <> 'Draft' AND "
+                             "(k.owner_id = ? OR k.created_by = ?)))", me)
+    elif is_worker(g.user):
+        scope, scope_args = "k.status = 'Approved' AND (k.owner_id = ? OR k.created_by = ?)", me
+    else:
+        scope, scope_args = "k.status = 'Approved'", ()
+    like = like_pattern(q)
+    rows = query("SELECT k.id, k.kaizen_no, k.legacy_no, k.part_machine, c.name AS cell FROM kaizens k "
+                 f"LEFT JOIN cells c ON c.id = k.cell_id WHERE {scope} AND "
+                 "(k.kaizen_no LIKE ? ESCAPE '\\' OR k.part_machine LIKE ? ESCAPE '\\' "
+                 " OR k.idea LIKE ? ESCAPE '\\' OR k.legacy_no = ?) "
+                 "ORDER BY k.id DESC LIMIT 15", scope_args + (like, like, like, q))
     return jsonify([dict(r) for r in rows])

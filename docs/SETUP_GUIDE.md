@@ -80,15 +80,20 @@ netsh advfirewall firewall add rule name="AFPL Kaizen Portal" dir=in action=allo
    - **Cells / Departments** – check the list; rename, add or deactivate as per your plant.
    - **Pillars** and **Kaizen Themes** – check the lists.
    - **Monthly targets & FY** – type the target for each month.
-   - **Logins (HOD / Admin)** – only HOD and Admin have a login, and only Admin gives it. Click **Add login**, choose **HOD** and the department (a HOD must have one), or use **Bulk login import** with an Excel list (Role: HOD / Admin; blank = HOD).
+   - **Logins** – Admin gives **Supervisor**, **HOD** and **Admin** logins. Click **Add login**, choose the role and the department (a Supervisor or HOD must have one), or use **Bulk login import** with an Excel list (Role: Supervisor / HOD / Admin; blank = HOD).
    - **Language / भाषा** – choose the language the login page opens in for everyone (each employee can still change their own).
-5. Give each HOD their employee code and the initial password. They must change it at first login.
-6. **There is no self sign-up.** Workers and supervisors do not log in: the HOD of the department enters
-   their kaizen and writes the worker's name in **Implemented by**. A kaizen the HOD enters for their own
-   department goes straight to Admin for the final approval.
-   Old Supervisor accounts can no longer log in (they are kept, not deleted). The Logins page shows a
-   yellow notice with a **Show them** link; open one and change the role to **HOD** to give that person a
-   login again, or untick **Active** to switch it off.
+5. Give each Supervisor / HOD their employee code and the initial password. They must change it at first login.
+6. **There is no self sign-up.** **Employee logins are given by the Supervisor**, not by Admin:
+   the Supervisor opens **Employees** in the menu → **Add employee login** → employee code, name and a
+   password (blank = automatic, shown once). The employee works in the Supervisor's department, can only
+   fill kaizens and see their own kaizens, and their kaizens go **HOD first, then Admin**.
+   For a whole team at once: **Employees → Add many at once** – paste the list (employee code and name on
+   each line, straight from Excel) or upload an Excel file (download the template on that page), up to 100 at
+   a time. Leave the password blank to get a different automatic password for each person: the list of
+   passwords is shown **once**, so print it or write it down before leaving the page. Codes that already
+   exist or appear twice in the list are skipped and shown with the reason; the rest are added.
+   Admin can see, move (to another Supervisor), reset or delete Employee logins on the Logins page.
+   Workers without a login still get credit: whoever enters the kaizen writes their name in **Implemented by**.
 
 > Ask IT to give the server PC a **fixed IP address**, so the portal address never changes. You can then save it as a bookmark / home-screen shortcut on phones.
 
@@ -344,13 +349,21 @@ The portal is built for many people working together on the LAN:
 - **Database in WAL mode** – everybody can read (Register, Dashboard) while someone saves; a save that meets another save waits up to 15 seconds instead of failing.
 - **Kaizen numbers** are given in one database step and must be unique – two people submitting together never get the same number.
 - **Approve / Return / Edit are protected** – if two approvers press Approve on the same kaizen, only the first counts; the second is told "someone else handled this kaizen just now". If someone saves a kaizen while another person has its edit form open, the second save is refused with a message and what they typed is kept on screen – nobody's work is silently overwritten.
+- **Approvers approve what they saw** – if the kaizen was changed after the HOD / Admin opened the page, Approve, Return and Bulk approve do nothing and say "was changed after you opened it"; open it again and check the new details.
+- **Big Excel downloads do not slow anybody down** – a register of more than 1 000 rows is built in a separate helper process (`kaizen/export_worker.py`), so other people's pages stay fast meanwhile. The limit is `EXPORT_INPROCESS_MAX_ROWS` in `config.py`. Measured on a made-up register of 25 000 kaizens: the full download takes about 30 s, and an Employee's page stayed at about 15 ms during it.
+- **Import is never done twice** – clicking Confirm twice (or in two tabs) imports the file once; the second click says the file is being imported already.
+- **Approval queue stays quick with a big backlog** – each list on the Approvals page shows the oldest 100 kaizens (the ones to handle first) with "Showing the oldest 100 of N"; the next ones appear as these are handled. The count on the tab is always the full number.
+- **The database keeps its own speed statistics** – at every start of the portal, and at most once an hour after that, it refreshes the statistics SQLite uses to choose the fast way to read the register (`PRAGMA optimize`). Nothing to do for you.
+- **Logins** – 5 wrong passwords lock a login for 10 minutes, also when many attempts arrive at the same moment, and also for a wrong "current password" on Change password. When a password is changed or reset, every other browser still logged in with it is logged out.
 
-**Run all automatic checks** (takes about 1 minute; do this after every change, before restarting the live server):
+**Run all automatic checks** (takes about 3 minutes; do this after every change, before restarting the live server):
 ```
 cd /d D:\kaizen_project
 venv\Scripts\python -m unittest discover -s tests
 ```
 The last line must say **OK**. "ERROR in app" lines printed during the run are deliberate test errors and are fine.
+
+Test report with what was checked and measured: `docs\TEST_REPORT.md`.
 
 The check `tests\test_multiuser.py` starts the real server on a test database and lets 30 employees submit, 3 approvers approve the same kaizens and the admin check an Excel import – all at the same moment. For a bigger run: `set LOAD_USERS=80` before the command. (Tested: 80 people, 1 600 requests – 95 % answered within 0.8 s.)
 

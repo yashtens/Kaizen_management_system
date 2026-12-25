@@ -187,6 +187,20 @@ def to_id(value, allow_negative=False):
     return int(s) if re.fullmatch(pattern, s, flags=re.ASCII) else None
 
 
+def is_local_url(target):
+    """
+    True only for an address of this site, like /register?cell=3 - used before every redirect to an
+    address that came from the browser ("next", "back"), so nobody can be sent to another website.
+    Refused: //evil.com and /\\evil.com (browsers read both as another site), full addresses
+    (http://...), and hidden characters such as tabs or line breaks, which browsers quietly remove.
+    """
+    if not target or not isinstance(target, str) or not target.startswith("/"):
+        return False
+    if target.startswith("//") or "\\" in target:
+        return False
+    return not any(ord(ch) < 33 or ord(ch) == 127 for ch in target)
+
+
 def page_number(value, max_page=100000):
     """Page number from ?page= (1 if missing/invalid, capped)."""
     n = to_id(value)

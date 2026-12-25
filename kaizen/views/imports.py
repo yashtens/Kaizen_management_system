@@ -66,6 +66,25 @@ def _load_meta(token):
         return None
 
 
+def _claim(token):
+    """
+    Mark this upload as 'being imported'. Creating the lock file is one step that only ONE request can
+    win (also when Confirm is clicked twice or in two tabs), so the same file is never imported twice.
+    """
+    try:
+        os.close(os.open(os.path.join(_folder(), f"{token}.lock"), os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+        return True
+    except FileExistsError:
+        return False
+
+
+def _release(token):
+    try:
+        os.remove(os.path.join(_folder(), f"{token}.lock"))
+    except OSError:
+        pass
+
+
 def _save_meta(token, meta):
     with open(_meta_path(token), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False)
@@ -213,8 +232,21 @@ def confirm():
         abort(403)
     if is_supervisor(g.user) and meta.get("supervisor_cell") != g.user["cell_id"]:
         abort(403)                          # department changed since the check: check the file again
-    result = _run(meta, saved=True)
+    if not _claim(token):
+        flash(_("This file is being imported already (Confirm was clicked twice). Please wait a moment and "
+                "check the import history below."), "info")
+        return redirect(url_for(".index"))
+    meta = _load_meta(token)                # read again: the first click may have finished just now
+    if not meta or meta.get("done"):
+        flash(_("This file has already been imported."), "info")
+        return redirect(url_for(".index"))
+    try:
+        result = _run(meta, saved=True)
+    except Exception:
+        _release(token)                     # not imported: the person may try again
+        raise
     if result is None:
+        _release(token)
         return redirect(url_for(".index"))
     audit("import", "kaizen", None, {"file": meta["name"], "imported": result["imported"],
                                      "skipped": result["skipped"], "duplicates": result["duplicates"],
@@ -249,7 +281,7 @@ def cancel():
 
 
 def _discard(token, meta):
-    for name in (meta.get("stored", ""), f"{token}.json", f"{token}_report.xlsx"):
+    for name in (meta.get("stored", ""), f"{token}.json", f"{token}_report.xlsx", f"{token}.lock"):
         p = os.path.join(_folder(), name)
         if name and os.path.isfile(p):
             try:

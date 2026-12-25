@@ -8,7 +8,8 @@ from datetime import date
 from flask import Blueprint, current_app, g, render_template, request, send_file
 
 from ..db import query
-from ..excel import register_workbook, summary_workbook
+from ..excel import summary_workbook
+from ..export_worker import build_register
 from ..helpers import audit, fmt_date, fy_label, fy_months, is_valid_fy, month_label
 from ..i18n import _
 from ..kaizen_service import KAIZEN_SELECT, build_filters, fy_choices, masters
@@ -53,7 +54,9 @@ def register_xlsx():
         desc.append(month_label(f["month"]))
     if f["date_from"] or f["date_to"]:
         desc.append(f"{fmt_date(f['date_from']) or '…'} – {fmt_date(f['date_to']) or '…'}")
-    buf = register_workbook(rows, current_app.config["COMPANY_NAME"], " | ".join(desc), g.user["name"])
+    # big registers are built in a separate process, so other people's pages do not slow down meanwhile
+    buf = build_register(rows, current_app.config["COMPANY_NAME"], " | ".join(desc), g.user["name"],
+                         inprocess_max=current_app.config["EXPORT_INPROCESS_MAX_ROWS"], logger=current_app.logger)
     audit("download", "report", "register", {"report": "Kaizen register (Excel)",
                                              "filters": {k: v for k, v in f.items() if v}, "rows": len(rows)})
     return send_file(buf, mimetype=XLSX, as_attachment=True,
