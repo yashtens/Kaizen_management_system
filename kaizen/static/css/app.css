@@ -621,6 +621,7 @@ body:not(.has-shell) .toast-stack { top: 16px; }
 .picker { position: relative; }
 .picker .picker-input { cursor: text; text-overflow: ellipsis; }
 .picker .picker-input.w-auto { min-width: 11rem; }
+.d-flex > .picker, .row-cols-auto > .picker { flex: 0 1 12rem; min-width: 9.5rem; }   /* in a row of boxes: keep a readable width */
 .picker .picker-input.mb-2 { margin-bottom: 0 !important; }
 .picker:has(.picker-input.mb-2) { margin-bottom: .5rem; }
 .picker-list {
