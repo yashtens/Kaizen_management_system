@@ -490,6 +490,7 @@ document.addEventListener('DOMContentLoaded', function () {
   AFPL.initPasswords();
   AFPL.initDirtyGuard();
   AFPL.initToTop();
+  document.querySelectorAll('select[data-picker]').forEach(AFPL.picker);    // search box on department lists etc.
   if (window.bootstrap) document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function (el) { new bootstrap.Tooltip(el); });
 });
 
@@ -603,79 +604,193 @@ AFPL.initDropZones = function () {
 };
 
 /* ---------- Add / Edit Kaizen form behaviour ---------- */
-/* ---------- Searchable picker over a plain <select> ----------
-   The native select is kept (phones get their own picker, works without JS too);
-   a search box above it filters the list, and it can follow the department. */
+/* ---------- Searchable picker (one search box with the list under it) over a plain <select> ----------
+   Click / tap the box: the whole list opens under it (only the chosen department's names, with a
+   "Show all departments" link). Type: the list narrows to the matching names. Arrow keys + Enter or a
+   click choose. Only a name from the list can be chosen. The real <select> stays in the form (hidden) and
+   gets the value, so the server, the department fill-in and the form check work as before; without
+   JavaScript the plain select is shown. Used for every <select data-picker> (departments, parts / machines,
+   pillars, themes, supervisors). A first choice like "All departments" stays in the list; "-- Select --" does not.
+   A value set from code (select.value = ...) shows in the box at once. */
+AFPL.pickerCount = 0;
 AFPL.picker = function (select) {
-  if (!select || select.dataset.pickerReady) return;
+  if (!select || select.dataset.pickerReady || select.disabled) return;
   select.dataset.pickerReady = '1';
-  var all = Array.prototype.map.call(select.options, function (o) {
-    return { value: o.value, text: o.text, cell: o.dataset.cell || '', code: o.dataset.code || '',
-             blank: o.value === '' };
-  });
-  if (all.length < 8) return;                       // short list: no search box needed
+  var blankOpt = Array.prototype.filter.call(select.options, function (o) { return o.value === ''; })[0];
+  var blankText = blankOpt && !/^\s*--/.test(blankOpt.text) ? blankOpt.text.trim() : '';
+  var readAll = function () {                        // read each time: code may add an option later
+    return Array.prototype.filter.call(select.options, function (o) { return o.value !== '' || blankText; })
+      .map(function (o) {
+        return { value: o.value, text: o.text.trim(), cell: o.dataset.cell || '', code: o.dataset.code || '' };
+      });
+  };
+  var all = readAll();
+  var uid = (select.id || select.name || 'picker') + '_search' + (select.id ? '' : '_' + (++AFPL.pickerCount));
 
   var wrap = document.createElement('div');
   wrap.className = 'picker';
   select.parentNode.insertBefore(wrap, select);
-  var search = document.createElement('input');
-  search.type = 'search';
-  search.className = 'form-control picker-search';
-  search.placeholder = T('Type to search…');
-  search.autocomplete = 'off';
-  search.setAttribute('aria-label', select.dataset.pickerLabel || T('Search'));
-  wrap.appendChild(search);
-  wrap.appendChild(select);
-  var hint = document.createElement('div');
-  hint.className = 'form-text picker-hint';
-  wrap.appendChild(hint);
-
+  var input = document.createElement('input');
+  input.type = 'text';
+  input.id = uid;
+  // same look and size as the other drop-downs (form-select gives the arrow on the right)
+  input.className = select.className.replace(/\bform-select\b/, 'form-select picker-input');
+  input.placeholder = blankText || T('Type to search…');
+  input.autocomplete = 'off';
+  input.spellcheck = false;
+  input.setAttribute('role', 'combobox');
+  input.setAttribute('aria-autocomplete', 'list');
+  input.setAttribute('aria-expanded', 'false');
+  input.setAttribute('aria-controls', uid + '_list');
+  var list = document.createElement('ul');
+  list.className = 'picker-list';
+  list.id = uid + '_list';
+  list.setAttribute('role', 'listbox');
+  list.hidden = true;
   var deptSel = select.dataset.dept ? document.querySelector(select.dataset.dept) : null;
-  var showAll = false;
+  var hint = document.createElement('div');          // count / "Show all departments" - only for lists that follow a department
+  hint.className = 'form-text picker-hint';
+  hint.setAttribute('aria-live', 'polite');
+  if (select.getAttribute('style')) wrap.setAttribute('style', select.getAttribute('style'));   // e.g. max-width
+  wrap.appendChild(input);
+  wrap.appendChild(list);
+  wrap.appendChild(select);
+  if (deptSel) wrap.parentNode.insertBefore(hint, wrap.nextSibling);
+  select.hidden = true;
+  select.tabIndex = -1;
+  select.pickerInput = input;                        // the form check marks / focuses this box instead
+  var label = document.querySelector('label[for="' + select.id + '"]');
+  if (label) label.setAttribute('for', uid);
+  var aria = select.dataset.pickerLabel || select.getAttribute('aria-label');
+  if (aria) input.setAttribute('aria-label', aria);
+  if (select.getAttribute('aria-describedby')) input.setAttribute('aria-describedby', select.getAttribute('aria-describedby'));
+  if (select.classList.contains('is-invalid')) input.classList.add('is-invalid');
 
-  var render = function () {
-    var q = search.value.trim().toLowerCase();
-    var dept = (!showAll && deptSel && deptSel.value) ? String(deptSel.value) : '';
-    var cur = select.value, shown = 0, hiddenByDept = 0;
-    select.innerHTML = '';
-    all.forEach(function (o) {
-      var keep = o.value === cur && cur !== '';
-      if (o.blank) { keep = true; }
-      if (!keep) {
-        if (q && o.text.toLowerCase().indexOf(q) < 0) return;
-        if (dept && o.cell && o.cell !== dept) { hiddenByDept++; return; }
-      }
-      var el = document.createElement('option');
-      el.value = o.value; el.textContent = o.text;
-      el.dataset.cell = o.cell; el.dataset.code = o.code;
-      if (o.value === cur) el.selected = true;
-      select.appendChild(el);
-      if (!o.blank) shown++;
-    });
-    if (q && !shown) {
-      hint.innerHTML = AFPL.esc(T('Nothing matches “{q}”.', { q: search.value.trim() }));
-    } else if (hiddenByDept) {
-      hint.innerHTML = AFPL.esc(T('{n} name(s) of this department shown.', { n: shown })) +
-        ' <a href="#" class="js-show-all">' + AFPL.esc(T('Show all departments')) + '</a>';
-    } else {
-      hint.textContent = shown ? T('{n} name(s) in the list.', { n: shown }) : '';
-    }
+  var showAll = false, shown = [], active = -1;
+  var chosen = function () {
+    all = readAll();
+    for (var i = 0; i < all.length; i++) if (all[i].value === select.value) return all[i];
+    return null;
+  };
+  var showChosen = function () { var c = chosen(); input.value = c ? c.text : ''; };
+  var mark = function (text, q) {
+    var i = q ? text.toLowerCase().indexOf(q) : -1;
+    if (i < 0) return AFPL.esc(text);
+    return AFPL.esc(text.slice(0, i)) + '<mark>' + AFPL.esc(text.slice(i, i + q.length)) + '</mark>' +
+      AFPL.esc(text.slice(i + q.length));
   };
 
+  var render = function (filterByText) {
+    all = readAll();
+    var c = chosen();
+    var q = filterByText ? input.value.trim().toLowerCase() : '';
+    var dept = (!showAll && deptSel && deptSel.value) ? String(deptSel.value) : '';
+    var hiddenByDept = 0;
+    shown = all.filter(function (o) {
+      if (q && o.text.toLowerCase().indexOf(q) < 0 && o.code.toLowerCase().indexOf(q) < 0) return false;
+      if (dept && o.cell && o.cell !== dept && !(c && o.value === c.value)) { hiddenByDept++; return false; }
+      return true;
+    });
+    active = -1;
+    for (var i = 0; i < shown.length; i++) if (c && shown[i].value === c.value) active = i;
+    if (q && shown.length) active = 0;
+    list.innerHTML = shown.map(function (o, i) {
+      var sel = c && o.value === c.value;
+      return '<li role="option" id="' + uid + '_o' + i + '" data-i="' + i + '" class="picker-opt' +
+        (sel ? ' is-chosen' : '') + '" aria-selected="' + (sel ? 'true' : 'false') + '">' + mark(o.text, q) + '</li>';
+    }).join('') || '<li class="picker-empty">' + AFPL.esc(T('Nothing matches “{q}”.', { q: input.value.trim() })) + '</li>';
+    if (hiddenByDept) {
+      hint.innerHTML = AFPL.esc(T('{n} name(s) of this department shown.', { n: shown.length })) +
+        ' <a href="#" class="js-show-all">' + AFPL.esc(T('Show all departments')) + '</a>';
+    } else {
+      hint.textContent = shown.length ? T('{n} name(s) in the list.', { n: shown.length }) : '';
+    }
+    paintActive();
+  };
+  var paintActive = function () {
+    Array.prototype.forEach.call(list.querySelectorAll('.picker-opt'), function (li, i) {
+      li.classList.toggle('is-active', i === active);
+      if (i === active) li.scrollIntoView({ block: 'nearest' });
+    });
+    if (active >= 0) input.setAttribute('aria-activedescendant', uid + '_o' + active);
+    else input.removeAttribute('aria-activedescendant');
+  };
+  var open = function (filterByText) {
+    render(filterByText);
+    list.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+  };
+  var close = function () {
+    list.hidden = true;
+    input.setAttribute('aria-expanded', 'false');
+    input.removeAttribute('aria-activedescendant');
+  };
+  var choose = function (o) {
+    var changed = select.value !== (o ? o.value : '');
+    select.value = o ? o.value : '';
+    showChosen();
+    close();
+    input.classList.remove('is-invalid');
+    if (changed) AFPL.fire(select);
+  };
+  // leaving the box: an exact name counts, an emptied box clears the choice, anything else goes back
+  var settle = function () {
+    var txt = input.value.trim().toLowerCase();
+    if (!txt) { if (select.value) choose(null); else close(); return; }
+    var c = chosen();
+    if (c && c.text.toLowerCase() === txt) { close(); return; }
+    var exact = all.filter(function (o) { return o.text.toLowerCase() === txt; });
+    if (exact.length === 1) choose(exact[0]); else { showChosen(); close(); }
+  };
+
+  // the box is only a stand-in: its own typing / change events must not reach the form (live filters, dashboard)
+  input.addEventListener('change', function (e) { e.stopPropagation(); });
+  input.addEventListener('focus', function () { input.select(); open(false); });
+  input.addEventListener('click', function () { if (list.hidden) open(false); });
+  input.addEventListener('input', function () { open(true); });
+  input.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (list.hidden) { open(false); return; }
+      if (!shown.length) return;
+      active = e.key === 'ArrowDown' ? Math.min(shown.length - 1, active + 1) : Math.max(0, active - 1);
+      paintActive();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();                                   // never sends the form from this box
+      if (!list.hidden && active >= 0 && shown[active]) choose(shown[active]);
+      else if (!list.hidden && shown.length === 1) choose(shown[0]);
+      else open(true);
+    } else if (e.key === 'Escape') {
+      if (!list.hidden) { e.preventDefault(); showChosen(); close(); }
+    } else if (e.key === 'Tab') {
+      var c = chosen(), typed = input.value.trim().toLowerCase();
+      if (!list.hidden && typed && active >= 0 && shown[active] && (!c || c.text.toLowerCase() !== typed)) choose(shown[active]);
+      else settle();
+    }
+  });
+  list.addEventListener('mousedown', function (e) { e.preventDefault(); });     // keep the focus in the box
+  list.addEventListener('click', function (e) {
+    var li = e.target.closest('.picker-opt');
+    if (li) choose(shown[+li.dataset.i]);
+  });
+  input.addEventListener('blur', function () { setTimeout(function () { if (document.activeElement !== input) settle(); }, 0); });
+  hint.addEventListener('mousedown', function (e) { if (e.target.classList.contains('js-show-all')) e.preventDefault(); });
   hint.addEventListener('click', function (e) {
     if (!e.target.classList.contains('js-show-all')) return;
-    e.preventDefault(); showAll = true; render(); select.focus();
+    e.preventDefault(); showAll = true; input.focus(); open(false);
   });
-  search.addEventListener('input', render);
-  search.addEventListener('keydown', function (e) {
-    if (e.key !== 'Enter') return;
-    e.preventDefault();
-    var first = select.querySelector('option[value]:not([value=""])');
-    if (first && select.options.length <= 2) { select.value = first.value; AFPL.fire(select); }
-    select.focus();
+  document.addEventListener('click', function (e) { if (!wrap.contains(e.target) && !hint.contains(e.target) && !list.hidden) settle(); });
+  if (deptSel) deptSel.addEventListener('change', function () { showAll = false; render(false); });
+  select.addEventListener('change', function () { if (document.activeElement !== input) showChosen(); });
+  // a value set from code (dashboard chart click, department filled in from the machine) shows at once
+  var proto = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+  Object.defineProperty(select, 'value', {
+    configurable: true,
+    get: function () { return proto.get.call(select); },
+    set: function (v) { proto.set.call(select, v); if (document.activeElement !== input) showChosen(); }
   });
-  if (deptSel) deptSel.addEventListener('change', function () { showAll = false; render(); });
-  render();
+  showChosen();
+  render(false);
 };
 
 AFPL.fire = function (el) { el.dispatchEvent(new Event('change', { bubbles: true })); };
@@ -712,7 +827,7 @@ AFPL.initKaizenForm = function (opts) {
   document.querySelectorAll('input[name=mp_worthy]').forEach(function (r) { r.addEventListener('change', toggleMP); });
   toggleMP();
 
-  /* Part / machine and other long lists: search box over the select */
+  /* Part / machine: one search box with the list under it */
   document.querySelectorAll('select[data-picker]').forEach(AFPL.picker);
 
   /* Picking a machine fills in the department and the equipment no. when they are empty */
@@ -844,6 +959,7 @@ AFPL.initKaizenForm = function (opts) {
       var el = form.elements[n];
       if (!el || el.length !== undefined && !el.tagName) return;
       if (String(el.value || '').trim()) return;
+      if (el.pickerInput) el = el.pickerInput;                    // searchable list: mark the search box
       var lab = form.querySelector('label[for="' + el.id + '"]');
       problems.push(T('{field} is required.', { field: lab ? lab.textContent.replace('*', '').trim() : n }));
       el.classList.add('is-invalid');

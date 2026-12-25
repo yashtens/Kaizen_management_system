@@ -11,7 +11,7 @@ from flask import (Blueprint, abort, current_app, flash, g, jsonify, redirect,
 from ..db import execute, get_db, query
 from ..helpers import audit, diff, is_local_url, now_str, page_number, to_id, today
 from ..i18n import _
-from ..kaizen_service import (HD_STATUS_CHOICES, KAIZEN_SELECT, MAX_HD_ROWS, METRICS, PHOTO_NAME_RE,
+from ..kaizen_service import (sheet_view, HD_STATUS_CHOICES, KAIZEN_SELECT, MAX_HD_ROWS, METRICS, PHOTO_NAME_RE,
                               find_copy_sources, like_pattern,
                               REQUIRED_FIELDS, assign_number, delete_photo, get_hd_plan, get_kaizen,
                               implementer_names, masters, metrics_labels, read_hd_plan, read_kaizen_form,
@@ -316,15 +316,28 @@ def view(kid):
                         "WHERE cr.kaizen_id = ? ORDER BY cr.id DESC", (kid,))
     history = query("SELECT ts, user_name, action FROM audit_log WHERE entity = 'kaizen' AND entity_id = ? "
                     "ORDER BY id DESC LIMIT 20", (str(kid),))
+    hd_rows = get_hd_plan(kid)
     return render_template(
         "kaizen/view.html", k=k, metrics=metrics_labels(), corrections=corrections, history=history,
-        hd_rows=get_hd_plan(kid),
+        hd_rows=hd_rows, s=sheet_view(k, hd_rows),
         can_edit=can_edit(u, k), can_delete=can_delete(u, k),
         can_approve=can_approve(u, k) and k["status"] == "Submitted",
         approve_locked=approve_locked(u, k), can_return=can_return(u, k) and k["status"] == "Submitted",
         final_approver=is_final_approver(u), hod_done=hod_done(k),
         can_correct=can_request_correction(u, k)
         and not any(c["status"] == "Pending" for c in corrections))
+
+
+@bp.route("/kaizen/<int:kid>/sheet")
+@login_required
+def sheet(kid):
+    """The kaizen on the company's KAIZEN IDEA SHEET (form F/AFPL/QAS/48, same layout as the Excel sheet),
+    one A4 landscape page. ?print=1 opens the print window at once (the "Print sheet" button)."""
+    u, k = g.user, get_kaizen(kid)
+    if not can_view(u, k):
+        abort(403)
+    hd_rows = get_hd_plan(kid)
+    return render_template("kaizen/sheet.html", k=k, s=sheet_view(k, hd_rows), auto_print=request.args.get("print") == "1")
 
 
 MAX_BULK_DELETE = 500

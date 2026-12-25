@@ -1,0 +1,139 @@
+/* KAIZEN IDEA SHEET (form F/AFPL/QAS/48) - same grid as the company's Excel sheet "Audto supression and iOT.xlsx"
+   (yellow vendor header + columns B-U), row heights in Excel's proportions, one A4 portrait page.
+   Used by templates/kaizen/view.html (the kaizen page shows the sheet) and kaizen/sheet.html (Print sheet). */
+
+@page qas { size: A4 portrait; margin: 6mm; }
+
+.qas-fit { width: 100%; font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; color: #000; }
+.qas, .qas *, .qas-vendor, .qas-vendor * { box-sizing: border-box; }
+
+/* rows 2-3: yellow vendor header */
+.qas-vendor { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 8pt; font-weight: 700; margin-bottom: 3.5mm; }
+.qas-vendor td { height: 5mm; padding: 0.4mm 1.2mm; vertical-align: middle; }
+.qas-vendor .qas-y { background: #ffff00; border: 0.6pt solid #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.qas-vendor .qas-red { color: #ff0000; }
+.qas-vendor td:first-child { white-space: nowrap; font-size: 7.3pt; }
+.qas-vendor .qas-cluster { text-align: center; color: #000; }
+.qas-vendor .qas-gap { border: 0; }
+
+/* the sheet */
+.qas {
+  width: 100%; border-collapse: collapse; table-layout: fixed;
+  font-size: 8pt; line-height: 1.22; color: #000; border: 1.4pt solid #000;
+}
+.qas td { border: 0.6pt solid #000; padding: 0.8mm 1.2mm; vertical-align: middle; overflow-wrap: anywhere; }
+.qas b, .qas .qas-l { font-weight: 700; }
+.qas .qas-v { font-weight: 400; }
+.qas .qas-b { font-weight: 700; }
+.qas .qas-colon { padding-left: 2mm; }
+.qas .qas-small { font-size: 7pt; }
+.qas .qas-tiny { font-size: 6.2pt; }
+.qas .qas-c, .qas .qas-c td { text-align: center; }
+.qas .qas-nw { white-space: nowrap; font-size: 7.3pt; }
+.qas .qas-hlab { font-size: 6.6pt; white-space: nowrap; padding-left: 0.7mm; padding-right: 0.5mm; }
+.qas .qas-text { white-space: pre-line; font-weight: 400; }
+.qas .qas-top { vertical-align: top; }
+.qas .qas-box { vertical-align: top; }
+.qas .qas-box .qas-text { margin-top: 0.6mm; }
+
+/* rows 5-9 */
+.qas .qas-r-head td { height: 4.6mm; padding-top: 0.3mm; padding-bottom: 0.3mm; }
+.qas .qas-r-cell td { height: 5mm; }
+.qas .qas-logo { text-align: center; padding: 1mm; }
+.qas .qas-logo img { max-height: 15mm; max-width: 100%; }
+.qas .qas-pillar { text-align: center; font-weight: 700; font-size: 6.8pt; padding-left: 0; padding-right: 0; }
+.qas .qas-pillar.is-ticked { background: #000; color: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.qas .qas-other { float: right; font-size: 7pt; }
+.qas .qas-title {
+  text-align: center; font-family: Impact, "Arial Black", "Segoe UI Black", Arial, sans-serif; font-weight: 900;
+  font-size: 14pt; letter-spacing: 0.2pt; line-height: 1; white-space: nowrap; padding-left: 0.5mm; padding-right: 0.5mm;
+}
+.qas .qas-no { font-size: 8.5pt; }
+.qas .qas-no .qas-v { font-weight: 700; font-size: 9pt; }
+
+/* rows 10-13 */
+.qas .qas-r-idea td { height: 16mm; }
+.qas .qas-r-bench td { height: 7mm; }
+.qas .qas-r-target td { height: 11mm; }
+.qas .qas-r-start td { height: 17mm; }
+
+/* rows 14-26: photos | note, team, benefits */
+.qas .qas-r-mid > td { height: 80mm; }
+.qas .qas-photo { vertical-align: top; padding: 1.2mm; }
+.qas .qas-photo-in { height: 63mm; display: flex; align-items: center; justify-content: center; }
+.qas .qas-photo-in a { display: contents; }
+.qas .qas-photo-in img { max-width: 100%; max-height: 63mm; object-fit: contain; border: 0.8pt solid #000; }
+.qas .qas-caption { margin-top: 1mm; font-size: 7.5pt; white-space: pre-line; max-height: 12mm; overflow: hidden; }
+
+/* nested blocks (they line up with the outer grid like the merged Excel cells) */
+.qas .qas-nest { padding: 0; vertical-align: top; height: 1px; }
+.qas .qas-in { width: 100%; height: 100%; border-collapse: collapse; border-style: hidden; table-layout: fixed; }
+.qas .qas-in td { height: 5mm; }
+.qas .qas-in .qas-grow td { height: auto; }
+.qas .qas-team { margin: 0.5mm 0 0; padding-left: 5mm; columns: 2; column-gap: 4mm; }
+.qas .qas-team li { break-inside: avoid; }
+
+/* rows 27-39 */
+.qas .qas-r-foot > td { height: 102mm; }
+.qas .qas-why td { height: 11.5mm; vertical-align: top; }
+.qas .qas-root td { height: 13mm; }
+.qas .qas-reg td { height: 7.5mm; }
+.qas .qas-sus td { height: 19mm; vertical-align: top; }
+.qas .qas-freq td { height: 8mm; }
+.qas .qas-mid-row td { height: 6mm; }
+.qas .qas-hd td { height: 7.5mm; }
+
+/* results chart (before / after bars, like the Excel chart) */
+.qas .qas-chart-cell { vertical-align: bottom; padding: 1.5mm; }
+.qas .qas-chart { display: flex; align-items: flex-end; justify-content: space-around; gap: 2mm; height: 34mm; }
+.qas .qas-metric { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; min-width: 0; }
+.qas .qas-bars { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 1mm;
+  border-bottom: 0.6pt solid #000; padding-top: 3.5mm; }
+.qas .qas-bar { width: 32%; max-width: 8mm; position: relative; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.qas .qas-bar span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 6pt; white-space: nowrap; }
+.qas .qas-bar.is-before, .qas .qas-key.is-before { background: #9ca3af; }
+.qas .qas-bar.is-after, .qas .qas-key.is-after { background: #1e3a8a; }
+.qas .qas-metric-label { font-size: 6.2pt; text-align: center; margin-top: 0.6mm; line-height: 1.1; }
+.qas .qas-legend { text-align: center; font-size: 6.5pt; margin-top: 1mm; }
+.qas .qas-key { display: inline-block; width: 2.4mm; height: 2.4mm; margin: 0 0.8mm 0 2mm; vertical-align: -0.3mm;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+.qas-docno { font-size: 6.5pt; text-align: right; margin-top: 0.8mm; }
+
+/* ---------- on the kaizen page (screen): the sheet in a card, scrolls sideways on a phone ---------- */
+.qas-block .qas-screen { overflow-x: auto; }
+.qas-block .qas-fit { min-width: 720px; max-width: 900px; margin: 0 auto; }
+@media screen { .qas-block .qas-fit { zoom: 1.12; } }      /* easier to read on screen; paper keeps the exact size */
+
+/* ---------- the Print sheet page on screen ---------- */
+.qas-page { margin: 0; background: #e5e7eb; font-family: "Segoe UI", Arial, sans-serif; }
+.qas-toolbar {
+  position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 10px 16px; background: #fff; border-bottom: 1px solid #d1d5db;
+}
+.qas-hint { color: #6b7280; font-size: 13px; flex: 1; min-width: 0; }
+.qas-btn {
+  display: inline-block; padding: 7px 14px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff;
+  color: #111827; font: inherit; font-size: 14px; text-decoration: none; cursor: pointer;
+}
+.qas-btn-primary { background: #2563eb; border-color: #2563eb; color: #fff; margin-left: auto; }
+@media (max-width: 640px) { .qas-hint { display: none; } }
+.qas-scroll { overflow-x: auto; padding: 16px; }
+.qas-paper { width: 198mm; margin: 0 auto; padding: 6mm; background: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, .15); box-sizing: content-box; }
+
+@media print {
+  .qas-page { background: #fff; }
+  .qas-toolbar { display: none !important; }
+  .qas-scroll { overflow: visible; padding: 0; }
+  .qas-paper { width: auto; padding: 0; margin: 0; box-shadow: none; }
+  .qas-paper, .qas-block { page: qas; }
+  .qas tr { break-inside: avoid; page-break-inside: avoid; }
+
+  /* kaizen page: print only the sheet */
+  body.kaizen-sheet .app-content > :not(.qas-block) { display: none !important; }
+  body.kaizen-sheet .qas-block { display: block !important; border: 0 !important; box-shadow: none !important; margin: 0 !important; }
+  body.kaizen-sheet .qas-block .card-body { padding: 0 !important; }
+  .qas-block .qas-screen { overflow: visible; }
+  .qas-block .qas-fit { min-width: 0; max-width: none; }
+  .qas a { color: inherit; }
+}

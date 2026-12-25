@@ -516,3 +516,49 @@ def fy_choices():
     rows = query("SELECT DISTINCT fy FROM kaizens WHERE fy IS NOT NULL")
     fys = {r["fy"] for r in rows} | {current_fy()}
     return sorted(fys, reverse=True)
+
+
+# ---------------------------------------------------------------- printed kaizen idea sheet
+# Activity columns exactly as printed on AFPL form F/AFPL/QAS/48 (the Excel "KAIZEN IDEA SHEET").
+SHEET_PILLARS = ["KK", "JH", "QM", "PM", "SHE", "OT", "DM", "E&T", "PPC"]
+SHEET_MIN_HD_ROWS = 3          # the paper form always shows at least three deployment lines
+
+
+def _letters(text):
+    return re.sub(r"[^A-Z]", "", (text or "").upper())
+
+
+def sheet_view(k, hd_rows):
+    """Values for the printed kaizen idea sheet (templates/kaizen/_qas_sheet.html)."""
+    pillar = _letters(k["pillar_name"])
+    ticked = next((p for p in SHEET_PILLARS if pillar and _letters(p) == pillar), None)
+
+    team, seen = [], set()
+    for part in re.split(r"[,;\n]+", f"{k['implemented_by'] or ''},{k['team_members'] or ''}"):
+        name = part.strip()
+        if name and name.lower() not in seen:
+            seen.add(name.lower())
+            team.append(name)
+
+    bars = []                               # before / after chart under RESULTS, like the Excel sheet
+    for key, label in metrics_labels():
+        b, a = k[f"before_{key}"], k[f"after_{key}"]
+        if b is None and a is None:
+            continue
+        top = max(abs(b or 0), abs(a or 0)) or 1
+        bars.append({"label": label, "before": b, "after": a,
+                     "before_pct": round(abs(b or 0) * 100 / top), "after_pct": round(abs(a or 0) * 100 / top)})
+
+    material, labour, total = k["material_cost"], k["labour_cost"], k["cost_incurred"]
+    if total is None and (material is not None or labour is not None):
+        total = (material or 0) + (labour or 0)
+
+    rows = [dict(r) for r in hd_rows]
+    rows += [{} for _ in range(max(0, SHEET_MIN_HD_ROWS - len(rows)))]
+    cfg = current_app.config
+    return {"vendor_code": cfg.get("SHEET_VENDOR_CODE", ""), "vendor_name": cfg.get("SHEET_VENDOR_NAME", ""),
+            "cluster": cfg.get("SHEET_CLUSTER", ""),
+            "pillars": SHEET_PILLARS, "ticked": ticked,
+            "other_pillar": k["pillar_name"] if k["pillar_name"] and not ticked else "",
+            "team": team, "bars": bars, "material": material, "labour": labour, "total": total,
+            "whys": [k[f"why{i}"] for i in range(1, 6)], "hd_rows": rows}

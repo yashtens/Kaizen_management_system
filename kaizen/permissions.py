@@ -59,7 +59,7 @@ HOD_EXISTS_SQL = ("EXISTS (SELECT 1 FROM users hx WHERE hx.role = 'hod' AND hx.a
 # Pages an Employee login may open; everything else answers "Not allowed" (checked for every
 # request in create_app, so a typed address cannot reach the Register, Dashboard, reports...).
 WORKER_ENDPOINTS = {"home.index", "kaizens.new", "kaizens.edit", "kaizens.view", "kaizens.my",
-                    "kaizens.delete", "kaizens.correction", "kaizens.photo", "kaizens.part_suggestions",
+                    "kaizens.delete", "kaizens.correction", "kaizens.photo", "kaizens.sheet", "kaizens.part_suggestions",
                     "kaizens.kaizen_search", "static"}
 
 

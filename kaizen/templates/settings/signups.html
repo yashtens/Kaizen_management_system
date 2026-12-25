@@ -16,7 +16,7 @@
         <form method="post" class="d-flex gap-2 flex-wrap" id="ap{{ r.id }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="id" value="{{ r.id }}"><input type="hidden" name="op" value="approve">
-          <select class="form-select form-select-sm w-auto" name="cell_id" aria-label="{{ _('Department for {name}', name=r.name) }}">
+          <select data-picker class="form-select form-select-sm w-auto" name="cell_id" aria-label="{{ _('Department for {name}', name=r.name) }}">
             {% for c in cells %}<option value="{{ c.id }}" {{ 'selected' if c.id == r.cell_id }}>{{ c.name }}</option>{% endfor %}
           </select>
         </form>

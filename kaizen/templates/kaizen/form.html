@@ -136,12 +136,12 @@
         <label class="form-label req" for="cell_id">{{ _('Department') }}</label>
         {% if g.user.role in ('employee', 'worker') %}
         {# A Supervisor / Employee login fills kaizens of the own department only (also enforced on the server) #}
-        <select class="form-select form-select-lg{{ invalid(errors, 'cell_id') }}" id="cell_id" name="cell_id" aria-describedby="cellLock">
+        <select data-picker class="form-select form-select-lg{{ invalid(errors, 'cell_id') }}" id="cell_id" name="cell_id" aria-describedby="cellLock">
           {{ options(cells|selectattr('id', 'equalto', g.user.cell_id)|list, g.user.cell_id) }}
         </select>
         <div class="form-text" id="cellLock">{{ icon('lock', 13) }} {{ _('Your own department (Supervisor login).') if g.user.role == 'employee' else _('Your own department.') }}</div>
         {% else %}
-        <select class="form-select form-select-lg{{ invalid(errors, 'cell_id') }}" id="cell_id" name="cell_id">
+        <select data-picker class="form-select form-select-lg{{ invalid(errors, 'cell_id') }}" id="cell_id" name="cell_id">
           {{ options(cells, v.get('cell_id')) }}
         </select>
         {% endif %}
@@ -203,14 +203,14 @@
     <div class="row g-3 mt-1">
       <div class="col-md-4">
         <label class="form-label{{ req_mark('pillar_id') }}" for="pillar_id">{{ _('Activity / Pillar') }}</label>
-        <select class="form-select form-select-lg{{ invalid(errors, 'pillar_id') }}" id="pillar_id" name="pillar_id">
+        <select data-picker class="form-select form-select-lg{{ invalid(errors, 'pillar_id') }}" id="pillar_id" name="pillar_id">
           {{ options(pillars, v.get('pillar_id')) }}
         </select>
         {{ field_error(errors, 'pillar_id') }}
       </div>
       <div class="col-md-4">
         <label class="form-label{{ req_mark('theme_id') }}" for="theme_id">{{ _('Kaizen Theme') }}</label>
-        <select class="form-select form-select-lg{{ invalid(errors, 'theme_id') }}" id="theme_id" name="theme_id">
+        <select data-picker class="form-select form-select-lg{{ invalid(errors, 'theme_id') }}" id="theme_id" name="theme_id">
           <option value="">{{ _('-- Select --') }}</option>
           {% for t in themes if t.active or (v.get('theme_id')|string) == (t.id|string) %}
           <option value="{{ t.id }}" data-other="{{ 1 if t.name|lower == 'other' else 0 }}"

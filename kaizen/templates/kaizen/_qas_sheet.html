@@ -1,0 +1,197 @@
+{#- The kaizen on the company's KAIZEN IDEA SHEET, form F/AFPL/QAS/48 - the same boxes in the same places as the
+    Excel sheet "Audto supression and iOT.xlsx" (yellow vendor header, then columns B-U, rows 5-39), with the row
+    heights in Excel's proportions: one A4 portrait page. Shown on the kaizen page and printed by "Print sheet".
+    The labels stay in English on purpose: this is the controlled company form.
+    Needs: k (kaizen row), s (kaizen_service.sheet_view). -#}
+{%- macro val(x) %}{{ x if x not in (none, '') else '' }}{% endmacro -%}
+{%- macro money(x) %}{{ x|inr if x is not none else '' }}{% endmacro -%}
+{%- macro num(x) %}{% if x is none %}–{% elif x == x|int %}{{ x|int }}{% else %}{{ '%.2f'|format(x)|replace('.00', '') }}{% endif %}{% endmacro -%}
+{%- macro cols() %}<colgroup>
+    {%- for w in [13.3, 6, 9.1, 3.4, 23, 27, 10.3, 5.6, 5.9, 5.6, 5.7, 6.3, 6.4, 5.3, 6.4, 10, 12.6, 7.6, 13, 10.4] %}
+    <col style="width: {{ '%.2f'|format(w * 100 / 192.9) }}%">
+    {%- endfor %}
+  </colgroup>{% endmacro -%}
+<div class="qas-fit" data-page-w="198" data-page-h="283">
+{# ---------- rows 2-3: vendor header (yellow) ---------- #}
+<table class="qas-vendor" aria-hidden="true">
+  {{ cols() }}
+  <tr>
+    <td colspan="2" class="qas-y qas-red">Vendor Code :</td>
+    <td colspan="13" class="qas-y qas-red">{{ s.vendor_code }}</td>
+    <td colspan="2" class="qas-gap"></td>
+    <td colspan="3" rowspan="2" class="qas-y qas-cluster">{{ s.cluster }}</td>
+  </tr>
+  <tr>
+    <td colspan="2" class="qas-y qas-red">Vendor Name :</td>
+    <td colspan="13" class="qas-y qas-red">{{ s.vendor_name }}</td>
+    <td colspan="2" class="qas-gap"></td>
+  </tr>
+</table>
+<table class="qas" aria-label="KAIZEN IDEA SHEET {{ k.kaizen_no or '' }}">
+  {{ cols() }}
+  <tbody>
+    {# ---------- rows 5-8: logo, circle / dept / equipment, activity pillars, title, kaizen no. ---------- #}
+    <tr class="qas-r-head">
+      <td colspan="4" rowspan="4" class="qas-logo"><img src="{{ url_for('static', filename='img/aakar-emblem.png') }}" alt="{{ company }}"></td>
+      <td colspan="2" class="qas-l">CIRCLE NO.\NAME : <span class="qas-v">{{ val(k.circle_no) }}</span></td>
+      <td class="qas-l qas-hlab">Activity</td>
+      {%- for p in s.pillars %}
+      <td class="qas-pillar{{ ' is-ticked' if p == s.ticked }}">{{ p }}</td>
+      {%- endfor %}
+      <td colspan="4" rowspan="2" class="qas-title">KAIZEN IDEA SHEET</td>
+    </tr>
+    <tr class="qas-r-head">
+      <td colspan="2" class="qas-l">DEPT <span class="qas-colon">:</span> <span class="qas-v qas-b">{{ val(k.cell_name) }}</span></td>
+      <td class="qas-l qas-hlab">Loss no.</td>
+      <td colspan="9" class="qas-v">{{ val(k.loss_no) }}{% if s.other_pillar %}<span class="qas-other">Activity: {{ s.other_pillar }}</span>{% endif %}</td>
+    </tr>
+    <tr class="qas-r-head">
+      <td colspan="2" class="qas-l">EQP NO. <span class="qas-colon">:</span> <span class="qas-v">{{ val(k.equipment_no) }}</span></td>
+      <td class="qas-l qas-hlab">Result :</td>
+      <td colspan="9" class="qas-v">{{ (k.pqcdsm or '')|replace(',', ', ') }}</td>
+      <td colspan="4" rowspan="2" class="qas-l qas-no">KAIZEN NO.: <span class="qas-v">{{ k.kaizen_no or 'DRAFT' }}</span></td>
+    </tr>
+    <tr class="qas-r-head">
+      <td colspan="2" class="qas-l">EQP NAME <span class="qas-colon">:</span> <span class="qas-v">{{ k.equipment_name or k.part_machine or '' }}</span></td>
+      <td class="qas-l qas-hlab">Type :</td>
+      <td colspan="9" class="qas-v">{{ val(k.kaizen_type) }}</td>
+    </tr>
+    {# ---------- row 9 ---------- #}
+    <tr class="qas-r-cell">
+      <td colspan="4" class="qas-l">CELL NO.: <span class="qas-v">{{ val(k.cell_no) }}</span></td>
+      <td colspan="5" class="qas-l">CELL NAME <span class="qas-colon">:</span> <span class="qas-v qas-b">{{ k.cell_name_text or k.cell_name or '' }}</span></td>
+      <td colspan="11" class="qas-l qas-small">OPERATION : <span class="qas-v">{{ val(k.operation) }}</span></td>
+    </tr>
+    {# ---------- row 10: theme and idea ---------- #}
+    <tr class="qas-r-idea">
+      <td colspan="6" class="qas-box"><b>KAIZEN THEME:</b><div class="qas-text">{{ val(k.theme_display) }}</div></td>
+      <td colspan="14" class="qas-box"><b>IDEA:</b><div class="qas-text">{{ val(k.idea) }}</div></td>
+    </tr>
+    {# ---------- rows 11-13: problem, countermeasure, bench mark / target / dates ---------- #}
+    <tr class="qas-r-bench">
+      <td colspan="5" rowspan="3" class="qas-box"><b>PROBLEM / PRESENT STATUS:</b><div class="qas-text">{{ val(k.before_text) }}</div></td>
+      <td colspan="5" rowspan="3" class="qas-box"><b>COUNTERMEASURE:</b><div class="qas-text">{{ k.countermeasure or k.after_text or '' }}</div></td>
+      <td colspan="3" class="qas-l qas-nw">BENCH MARK</td>
+      <td colspan="7" class="qas-text qas-top">{{ val(k.bench_mark) }}</td>
+    </tr>
+    <tr class="qas-r-target">
+      <td colspan="3" class="qas-l qas-nw">TARGET</td>
+      <td colspan="7" class="qas-text">{{ val(k.target_text) }}</td>
+    </tr>
+    <tr class="qas-r-start">
+      <td colspan="3" class="qas-l qas-nw">KAIZEN START</td>
+      <td colspan="3">{{ k.kaizen_start|d if k.kaizen_start else '' }}</td>
+      <td class="qas-l qas-hlab">FINISHED :</td>
+      <td colspan="3">{{ k.kaizen_finish|d if k.kaizen_finish else '' }}</td>
+    </tr>
+    {# ---------- rows 14-26: before / after photos | note, team members, benefits ---------- #}
+    <tr class="qas-r-mid">
+      {%- for side, title in [('before', 'Before'), ('after', 'After')] %}
+      <td colspan="5" class="qas-photo">
+        <div class="qas-photo-in">
+          {%- if k[side ~ '_photo'] %}{% set src = url_for('kaizens.photo', name=k[side ~ '_photo']) %}<a href="{{ src }}" target="_blank" rel="noopener"><img src="{{ src }}" alt="{{ title }}"></a>{% endif %}
+        </div>
+        <div class="qas-caption"><b>{{ title }}</b>{% if side == 'after' and k.countermeasure and k.after_text %} – {{ k.after_text }}{% endif %}</div>
+      </td>
+      {%- endfor %}
+      <td colspan="10" class="qas-nest">
+        <table class="qas-in">
+          <colgroup><col style="width: 22%"><col></colgroup>
+          <tr><td class="qas-l">NOTE :</td><td class="qas-text">{{ val(k.note) }}</td></tr>
+          <tr><td colspan="2"><b class="qas-small">TEAM MEMBERS:</b>
+            <ol class="qas-team">{% for name in s.team %}<li>{{ name }}</li>{% endfor %}</ol></td></tr>
+          <tr class="qas-grow"><td colspan="2" class="qas-box"><b class="qas-small">BENEFITS:</b><div class="qas-text">{{ val(k.benefit) }}</div></td></tr>
+        </table>
+      </td>
+    </tr>
+    {# ---------- rows 27-39: why-why | results + chart | sustenance, cost, horizontal deployment ---------- #}
+    <tr class="qas-r-foot">
+      <td colspan="5" class="qas-nest">
+        <table class="qas-in">
+          <colgroup><col style="width: 34%"><col></colgroup>
+          <tr><td colspan="2" class="qas-l qas-small">WHY WHY ANALYSIS :</td></tr>
+          {%- for w in s.whys %}
+          <tr class="qas-why"><td colspan="2" class="qas-text qas-small">W{{ loop.index }}.{% if w %}<br>{{ w }}{% endif %}</td></tr>
+          {%- endfor %}
+          <tr class="qas-root"><td colspan="2" class="qas-text"><b class="qas-tiny">ROOT CAUSE :</b> {{ val(k.root_cause) }}</td></tr>
+          <tr class="qas-reg"><td class="qas-l qas-tiny qas-c">Reg. No. / Date :</td><td>{{ val(k.reg_no) }}{% if k.reg_date %}{{ ' / ' if k.reg_no }}{{ k.reg_date|d }}{% endif %}</td></tr>
+          <tr class="qas-reg"><td class="qas-l qas-tiny">Registered By :</td><td>{{ val(k.registered_by) }}</td></tr>
+          <tr class="qas-reg"><td class="qas-l qas-tiny">Manager's Sign:</td><td></td></tr>
+        </table>
+      </td>
+      <td colspan="5" class="qas-nest">
+        <table class="qas-in">
+          <tr><td class="qas-box"><b class="qas-small">RESULTS :</b><div class="qas-text qas-small">{{ val(k.results_text) }}</div></td></tr>
+          <tr class="qas-grow"><td class="qas-chart-cell">
+            {%- if s.bars %}
+            <div class="qas-chart">
+              {%- for b in s.bars %}
+              <div class="qas-metric">
+                <div class="qas-bars">
+                  <div class="qas-bar is-before" style="height: {{ [b.before_pct, 2]|max }}%"><span>{{ num(b.before) }}</span></div>
+                  <div class="qas-bar is-after" style="height: {{ [b.after_pct, 2]|max }}%"><span>{{ num(b.after) }}</span></div>
+                </div>
+                <div class="qas-metric-label">{{ b.label }}</div>
+              </div>
+              {%- endfor %}
+            </div>
+            <div class="qas-legend"><span class="qas-key is-before"></span>Before <span class="qas-key is-after"></span>After</div>
+            {%- endif %}
+          </td></tr>
+        </table>
+      </td>
+      <td colspan="10" class="qas-nest">
+        <table class="qas-in">
+          <colgroup><col style="width: 30%"><col style="width: 21%"><col style="width: 21%"><col></colgroup>
+          <tr><td colspan="4" class="qas-l">KAIZEN SUSTENANCE :</td></tr>
+          <tr class="qas-sus"><td colspan="4" class="qas-text"><b>WHAT TO DO :</b><br>{{ val(k.sustain_what) }}</td></tr>
+          <tr class="qas-sus"><td colspan="4" class="qas-text"><b>HOW TO DO :</b><br>{{ val(k.sustain_how) }}</td></tr>
+          <tr class="qas-freq"><td colspan="4"><b>FREQUENCY :</b> {{ val(k.sustain_frequency) }}</td></tr>
+          <tr class="qas-mid-row"><td colspan="4" class="qas-l qas-small">COST INCURRED FOR MAKING KAIZEN</td></tr>
+          <tr class="qas-c qas-small qas-mid-row"><td class="qas-l">MATERIAL COST Rs.</td><td colspan="2" class="qas-l">LABOUR COST Rs.</td><td class="qas-l">TOTAL COST Rs.</td></tr>
+          <tr class="qas-c"><td>{{ money(s.material) }}</td><td colspan="2">{{ money(s.labour) }}</td><td>{{ money(s.total) }}</td></tr>
+          <tr class="qas-mid-row"><td colspan="4" class="qas-l qas-small">SCOPE &amp; PLAN FOR HORIZONTAL DEPLOYMENT</td></tr>
+          <tr class="qas-c qas-tiny qas-mid-row"><td class="qas-l">EQUIPMENT</td><td class="qas-l">TARGET DATE</td><td class="qas-l">RESPONSIBILITY</td><td class="qas-l">STATUS</td></tr>
+          {%- for r in s.hd_rows %}
+          <tr class="qas-hd"><td class="qas-c">{{ val(r.equipment) }}</td><td class="qas-c">{{ (r.target_date|d or r.target_date) if r.target_date else '' }}</td>
+              <td class="qas-c">{{ val(r.responsibility) }}</td><td class="qas-c">{{ val(r.status) }}</td></tr>
+          {%- endfor %}
+        </table>
+      </td>
+    </tr>
+  </tbody>
+</table>
+<div class="qas-docno">F/AFPL/QAS/48 Rev 01 (17.03.2025)</div>
+</div>
+<script>
+/* Keep the sheet on ONE A4 portrait page: if long texts make it taller than the page, shrink it just enough
+   before printing (measured at the printed width, also when the sheet is shown wider on screen). */
+(function () {
+  if (window.qasFitReady) return;
+  window.qasFitReady = true;
+  function fit() {
+    document.querySelectorAll('.qas-fit').forEach(function (box) {
+      var holder = box.parentElement, old = holder.getAttribute('style');
+      var w = +box.getAttribute('data-page-w'), h = +box.getAttribute('data-page-h');
+      holder.setAttribute('style', (getComputedStyle(holder).display === 'none'
+        ? 'display:block;position:absolute;left:-10000px;top:0;' : '') + 'width:' + w + 'mm;max-width:none;overflow:visible');
+      var probe = document.createElement('div');
+      probe.style.cssText = 'position:absolute;visibility:hidden;width:100mm;height:0';
+      document.body.appendChild(probe);
+      var page = (h - 1) * probe.offsetWidth / 100;      // printable height in px, small safety margin
+      document.body.removeChild(probe);
+      function tall(z) { box.style.zoom = z; return box.getBoundingClientRect().height; }
+      if (tall(1) > page) {                               // largest size that still fits (text re-wraps)
+        var lo = 0.5, hi = 1;
+        for (var i = 0; i < 8; i++) { var mid = (lo + hi) / 2; if (tall(mid) <= page) lo = mid; else hi = mid; }
+        tall(lo.toFixed(3));
+      } else box.style.zoom = '';
+      if (old === null) holder.removeAttribute('style'); else holder.setAttribute('style', old);
+    });
+  }
+  function reset() { document.querySelectorAll('.qas-fit').forEach(function (box) { box.style.zoom = ''; }); }
+  window.addEventListener('beforeprint', fit);
+  window.addEventListener('afterprint', reset);
+  window.qasFit = fit;
+})();
+</script>

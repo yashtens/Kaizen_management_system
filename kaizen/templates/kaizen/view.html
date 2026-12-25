@@ -2,16 +2,9 @@
 {% from "_macros.html" import status_badge, pqcdsm_badges with context %}
 {% from "_icons.html" import icon %}
 {% block title %}{{ k.kaizen_no or _('Draft') }}{% endblock %}
-{% macro num(x) %}{% if x is none %}–{% elif x == x|int %}{{ x|int }}{% else %}{{ '%.2f'|format(x)|replace('.00', '') }}{% endif %}{% endmacro %}
 {% block body_class %}kaizen-sheet{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/sheet.css') }}">{% endblock %}
 {% block content %}
-<div class="print-only print-header mb-2">
-  <div class="d-flex justify-content-between align-items-end">
-    <img class="print-logo" src="{{ url_for('static', filename='img/aakar-logo.png') }}" alt="{{ company }}" width="94" height="64">
-    <span>{{ _('KAIZEN IDEA SHEET') }}</span>
-  </div>
-  <div class="d-flex justify-content-between small"><span>F/AFPL/QAS/48 Rev 01 (17.03.2025)</span><span>{{ _('Kaizen no.') }}: {{ k.kaizen_no or '–' }}</span></div>
-</div>
 <div class="page-head d-print-none">
   <div class="min-w-0">
     <nav class="crumbs" aria-label="{{ _('Breadcrumb') }}">{% if g.user.role == 'worker' %}<a href="{{ url_for('kaizens.my') }}">{{ _('My Kaizens') }}</a>{% else %}<a href="{{ url_for('register.index') }}">{{ _('Register') }}</a>{% endif %}<span aria-hidden="true">›</span><span>{{ k.kaizen_no or _('Draft') }}</span></nav>
@@ -23,7 +16,7 @@
     {% if can_edit %}<a class="btn btn-primary" href="{{ url_for('kaizens.edit', kid=k.id) }}">{{ icon('edit', 16) }} {{ _('Edit') }}</a>{% endif %}
     {% if can_correct %}<a class="btn btn-warning" href="{{ url_for('kaizens.correction', kid=k.id) }}">{{ _('Request Correction') }}</a>{% endif %}
     {% if k.status == 'Approved' %}<a class="btn btn-outline-primary" href="{{ url_for('kaizens.new', copy_id=k.id) }}">{{ _('Copy for HD') }}</a>{% endif %}
-    <button type="button" class="btn btn-outline-secondary" onclick="window.print()">{{ icon('file', 16) }} {{ _('Print sheet') }}</button>
+    <a class="btn btn-outline-secondary" href="{{ url_for('kaizens.sheet', kid=k.id, print=1) }}" target="_blank" rel="noopener">{{ icon('file', 16) }} {{ _('Print sheet') }}</a>
     {% if can_delete %}
     <form method="post" action="{{ url_for('kaizens.delete', kid=k.id) }}" data-confirm="{{ _('Delete this kaizen? This cannot be undone.') }}"
           data-confirm-ok="{{ _('Delete') }}" data-confirm-tone="danger">
@@ -33,7 +26,6 @@
     {% endif %}
   </div>
 </div>
-<h1 class="h4 print-only">{{ k.kaizen_no or _('Draft kaizen') }} – {{ status_label(k.status) }}</h1>
 
 {% if k.remarks %}
 <div class="alert {{ 'alert-danger' if k.status == 'Returned' else 'alert-secondary' }}"><strong>{{ _('Coordinator remarks:') }}</strong> {{ k.remarks }}</div>
@@ -79,105 +71,21 @@
 </div></div>
 {% endif %}
 
+<!-- The kaizen in the company's KAIZEN IDEA SHEET layout (form F/AFPL/QAS/48) - also what Ctrl+P and Print sheet print -->
+<div class="card mb-3 qas-block"><div class="card-body qas-screen">{% include "kaizen/_qas_sheet.html" %}</div></div>
+
+<!-- Portal details that have no box on the paper form -->
 <div class="card mb-3"><div class="card-body">
+  <h2 class="form-section">{{ _('More details') }}</h2>
   <dl class="row mb-0 kv">
-    <dt class="col-sm-4">{{ _('Cell / Department') }}</dt><dd class="col-sm-8">{{ k.cell_name or '–' }}</dd>
-    <dt class="col-sm-4">{{ _('Part / Machine') }}</dt><dd class="col-sm-8">{{ k.part_machine or '–' }}</dd>
-    <dt class="col-sm-4">{{ _('P/Q/C/D/S/M') }}</dt><dd class="col-sm-8">{{ pqcdsm_badges(k.pqcdsm) or '–' }}</dd>
-    <dt class="col-sm-4">{{ _('Pillar') }}</dt><dd class="col-sm-8">{{ k.pillar_name or '–' }}</dd>
-    <dt class="col-sm-4">{{ _('Theme') }}</dt><dd class="col-sm-8">{{ k.theme_display or '–' }}</dd>
-    <dt class="col-sm-4">{{ _('Implementation date') }}</dt><dd class="col-sm-8">{{ k.impl_date|d or '–' }} ({{ k.month_key|month }})</dd>
-    <dt class="col-sm-4">{{ _('Implemented by') }}</dt><dd class="col-sm-8">{{ k.implemented_by }}{% if k.team_members %}, {{ k.team_members }}{% endif %}</dd>
+    <dt class="col-6 col-sm-4">{{ _('Implementation date') }}</dt><dd class="col-6 col-sm-8">{{ k.impl_date|d or '–' }} ({{ k.month_key|month }})</dd>
+    <dt class="col-6 col-sm-4">{{ _('Part / Machine') }}</dt><dd class="col-6 col-sm-8">{{ k.part_machine or '–' }}</dd>
     {% if k.entered_by_name and k.entered_by_name != k.implemented_by %}
-    <dt class="col-sm-4">{{ _('Entered by') }}</dt><dd class="col-sm-8">{{ k.entered_by_name }}</dd>
+    <dt class="col-6 col-sm-4">{{ _('Entered by') }}</dt><dd class="col-6 col-sm-8">{{ k.entered_by_name }}</dd>
     {% endif %}
-    {% if k.kaizen_start or k.kaizen_finish %}
-    <dt class="col-sm-4">{{ _('Kaizen start / finished') }}</dt><dd class="col-sm-8">{{ k.kaizen_start|d or '–' }} → {{ k.kaizen_finish|d or '–' }}</dd>
-    {% endif %}
-    {% for label, value in [(_('Circle no. / name'), k.circle_no), (_('Equipment no.'), k.equipment_no),
-                            (_('Equipment name'), k.equipment_name), (_('Cell no.'), k.cell_no),
-                            (_('Cell name'), k.cell_name_text), (_('Operation'), k.operation),
-                            (_('Loss no.'), k.loss_no), (_('Type'), k.kaizen_type)] if value %}
-    <dt class="col-sm-4">{{ label }}</dt><dd class="col-sm-8">{{ value }}</dd>
-    {% endfor %}
-    {% if k.reg_no or k.reg_date or k.registered_by %}
-    <dt class="col-sm-4">{{ _('Registration') }}</dt><dd class="col-sm-8">{{ k.reg_no or '–' }}{% if k.reg_date %} · {{ k.reg_date|d }}{% endif %}{% if k.registered_by %} · {{ k.registered_by }}{% endif %}</dd>
-    {% endif %}
-  </dl>
-</div></div>
-
-<div class="card mb-3"><div class="card-body">
-  <h2 class="form-section">{{ _('Kaizen idea') }}</h2>
-  <p class="pre">{{ k.idea }}</p>
-  <div class="row g-3">
-    {% for side, title in [('before', _('Before')), ('after', _('After'))] %}
-    <div class="col-md-6">
-      <div class="{{ side }}-box p-3 h-100 rounded">
-        <h3 class="h6">{{ _('{side} status', side=title) }}</h3>
-        <p class="pre">{{ k[side ~ '_text'] }}</p>
-        <table class="table table-sm mb-2">
-          {% for key, label in metrics if k[side ~ '_' ~ key] is not none %}
-          <tr><th class="fw-normal">{{ label }}</th><td class="text-end">{{ num(k[side ~ '_' ~ key]) }}</td></tr>
-          {% endfor %}
-        </table>
-        {% if k[side ~ '_photo'] %}
-        <a href="{{ url_for('kaizens.photo', name=k[side ~ '_photo']) }}" target="_blank">
-          <img src="{{ url_for('kaizens.photo', name=k[side ~ '_photo']) }}" class="img-fluid rounded photo" alt="{{ _('{side} photo', side=title) }}"></a>
-        {% endif %}
-      </div>
-    </div>
-    {% endfor %}
-  </div>
-  {% for label, value in [(_('Countermeasure'), k.countermeasure), (_('Bench mark'), k.bench_mark),
-                          (_('Target'), k.target_text), (_('Benefit'), k.benefit),
-                          (_('Results'), k.results_text), (_('Note'), k.note)] if value %}
-  <h2 class="form-section mt-3">{{ label }}</h2>
-  <p class="pre mb-0">{{ value }}</p>
-  {% endfor %}
-</div></div>
-
-{% set whys = [k.why1, k.why2, k.why3, k.why4, k.why5]|select|list %}
-{% if whys or k.root_cause %}
-<div class="card mb-3"><div class="card-body">
-  <h2 class="form-section">{{ _('Why-why analysis and root cause') }}</h2>
-  {% if whys %}
-  <ol class="why-view mb-2">{% for w in whys %}<li><span class="why-badge">W{{ loop.index }}</span> {{ w }}</li>{% endfor %}</ol>
-  {% endif %}
-  {% if k.root_cause %}<p class="mb-0"><strong>{{ _('Root cause:') }}</strong> {{ k.root_cause }}</p>{% endif %}
-</div></div>
-{% endif %}
-
-{% if k.sustain_what or k.sustain_how or k.sustain_frequency %}
-<div class="card mb-3"><div class="card-body">
-  <h2 class="form-section">{{ _('Kaizen sustenance') }}</h2>
-  <div class="table-responsive"><table class="table table-sm mb-0">
-    <thead><tr><th>{{ _('What to do') }}</th><th>{{ _('How to do') }}</th><th>{{ _('Frequency') }}</th></tr></thead>
-    <tbody><tr><td class="pre">{{ k.sustain_what or '–' }}</td><td class="pre">{{ k.sustain_how or '–' }}</td><td>{{ k.sustain_frequency or '–' }}</td></tr></tbody>
-  </table></div>
-</div></div>
-{% endif %}
-
-{% if hd_rows %}
-<div class="card mb-3"><div class="card-body">
-  <h2 class="form-section">{{ _('Scope & plan for horizontal deployment') }}</h2>
-  <div class="table-responsive"><table class="table table-sm mb-0">
-    <thead><tr><th>{{ _('Equipment') }}</th><th>{{ _('Target date') }}</th><th>{{ _('Responsibility') }}</th><th>{{ _('Status') }}</th></tr></thead>
-    <tbody>{% for r in hd_rows %}
-      <tr><td>{{ r.equipment or '–' }}</td><td>{{ r.target_date or '–' }}</td><td>{{ r.responsibility or '–' }}</td>
-          <td>{{ _(r.status) if r.status else '–' }}</td></tr>
-    {% endfor %}</tbody>
-  </table></div>
-</div></div>
-{% endif %}
-
-<div class="card mb-3"><div class="card-body">
-  <dl class="row mb-0 kv">
     <dt class="col-6 col-sm-4">{{ _('HD applicability') }}</dt><dd class="col-6 col-sm-8">{{ k.hd_applicable }}</dd>
     <dt class="col-6 col-sm-4">{{ _('HD implemented') }}</dt><dd class="col-6 col-sm-8">{{ k.hd_implemented }}</dd>
     <dt class="col-6 col-sm-4">{{ _('MP worthy') }}</dt><dd class="col-6 col-sm-8">{{ _(k.mp_worthy) if k.mp_worthy else '' }}{% if k.mp_worthy == 'Yes' %} · {{ k.mp_date|d }} · {{ _('Forwarded to DM:') }} {{ _(k.mp_forwarded or 'No') }}{% endif %}</dd>
-    {% if k.material_cost is not none %}<dt class="col-6 col-sm-4">{{ _('Material cost') }}</dt><dd class="col-6 col-sm-8">₹ {{ k.material_cost|inr }}</dd>{% endif %}
-    {% if k.labour_cost is not none %}<dt class="col-6 col-sm-4">{{ _('Labour cost') }}</dt><dd class="col-6 col-sm-8">₹ {{ k.labour_cost|inr }}</dd>{% endif %}
-    <dt class="col-6 col-sm-4">{{ _('Total cost incurred') }}</dt><dd class="col-6 col-sm-8">{% if k.cost_incurred is not none %}₹ {{ k.cost_incurred|inr }}{% else %}–{% endif %}</dd>
     <dt class="col-6 col-sm-4">{{ _('Cost saved / year') }}</dt><dd class="col-6 col-sm-8">{% if k.cost_saved is not none %}₹ {{ k.cost_saved|inr }}{% else %}–{% endif %}</dd>
     {% if k.approved_at %}<dt class="col-6 col-sm-4">{{ _('Approved') }}</dt><dd class="col-6 col-sm-8">{{ k.approved_at[:10]|d }} {{ _('by') }} {{ k.approver_name or '–' }}</dd>{% endif %}
     {% if k.legacy_no %}<dt class="col-6 col-sm-4">{{ _('Old Excel no.') }}</dt><dd class="col-6 col-sm-8">{{ k.legacy_no }}</dd>{% endif %}

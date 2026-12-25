@@ -11,11 +11,11 @@
     <option value="">{{ _('All months') }}</option>
     {% for m in months %}<option value="{{ m }}" {{ 'selected' if f.month == m }}>{{ month_label(m) }}</option>{% endfor %}
   </select>
-  <select class="form-select" name="cell" aria-label="{{ _('Cell') }}" {{ 'disabled' if locked_cell is defined and locked_cell is not none }}>
+  <select data-picker class="form-select" name="cell" aria-label="{{ _('Cell') }}" {{ 'disabled' if locked_cell is defined and locked_cell is not none }}>
     <option value="">{{ _('All cells') }}</option>
     {% for c in cells %}<option value="{{ c.id }}" {{ 'selected' if f.cell == c.id|string }}>{{ c.name }}</option>{% endfor %}
   </select>
-  <select class="form-select" name="pillar" aria-label="{{ _('Pillar') }}">
+  <select data-picker class="form-select" name="pillar" aria-label="{{ _('Pillar') }}">
     <option value="">{{ _('All pillars') }}</option>
     {% for p in pillars %}<option value="{{ p.id }}" {{ 'selected' if f.pillar == p.id|string }}>{{ p.name }}</option>{% endfor %}
   </select>
@@ -23,7 +23,7 @@
     <option value="">{{ _('All P/Q/C/D/S/M') }}</option>
     {% for l in PQCDSM %}<option value="{{ l }}" {{ 'selected' if f.letter == l }}>{{ l }} – {{ pq_label(l) }}</option>{% endfor %}
   </select>
-  <select class="form-select" name="theme" aria-label="{{ _('Theme') }}">
+  <select data-picker class="form-select" name="theme" aria-label="{{ _('Theme') }}">
     <option value="">{{ _('All themes') }}</option>
     {% for t in themes %}<option value="{{ t.id }}" {{ 'selected' if f.theme == t.id|string }}>{{ t.name }}</option>{% endfor %}
   </select>

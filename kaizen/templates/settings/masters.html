@@ -14,7 +14,7 @@
       <input class="form-control" name="name" placeholder="{{ _('New name, e.g. Foundry') if kind != 'machines' else _('New part / machine name') }}" required maxlength="80" aria-label="{{ _('New name') }}">
       {% if kind == 'machines' %}
       <input class="form-control" name="code" style="max-width:9rem" maxlength="40" placeholder="{{ _('Code') }}" aria-label="{{ _('Equipment code') }}">
-      <select class="form-select" name="cell_id" style="max-width:12rem" aria-label="{{ _('Department') }}">
+      <select data-picker class="form-select" name="cell_id" style="max-width:12rem" aria-label="{{ _('Department') }}">
         <option value="">{{ _('Any department') }}</option>
         {% for c in cells %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
       </select>
@@ -42,7 +42,7 @@
         {% if kind == 'machines' %}
         <td><input class="form-control" form="f{{ it.id }}" name="code" value="{{ it.code or '' }}" maxlength="40" style="max-width:9rem" aria-label="{{ _('Code') }}"></td>
         <td class="d-flex gap-2">
-          <select class="form-select" form="f{{ it.id }}" name="cell_id" style="max-width:12rem" aria-label="{{ _('Department') }}">
+          <select data-picker class="form-select" form="f{{ it.id }}" name="cell_id" style="max-width:12rem" aria-label="{{ _('Department') }}">
             <option value="">{{ _('Any department') }}</option>
             {% for c in cells %}<option value="{{ c.id }}" {{ 'selected' if c.id == it.cell_id }}>{{ c.name }}</option>{% endfor %}
           </select>
@@ -81,7 +81,7 @@
     <input type="hidden" name="op" value="bulk">
     <div class="col-md-8"><textarea class="form-control" name="names" rows="6" placeholder="{{ _('One name per line') }}" aria-label="{{ _('Names, one per line') }}"></textarea></div>
     <div class="col-md-4">
-      <select class="form-select mb-2" name="cell_id" aria-label="{{ _('Department') }}">
+      <select data-picker class="form-select mb-2" name="cell_id" aria-label="{{ _('Department') }}">
         <option value="">{{ _('Any department') }}</option>
         {% for c in cells %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
       </select>

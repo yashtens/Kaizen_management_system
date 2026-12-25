@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="{{ html_lang }}" data-lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ k.kaizen_no or _('Draft kaizen') }} – {{ _('Kaizen idea sheet') }} – AFPL</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/favicon.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/sheet.css') }}">
+</head>
+<body class="qas-page">
+  <div class="qas-toolbar">
+    <a class="qas-btn" href="{{ url_for('kaizens.view', kid=k.id) }}">← {{ _('Back to the kaizen') }}</a>
+    <span class="qas-hint">{{ _('A4 landscape, one page. In the print window choose your printer or "Save as PDF".') }}</span>
+    <button type="button" class="qas-btn qas-btn-primary" id="qasPrint">{{ _('Print') }}</button>
+  </div>
+  <div class="qas-scroll">
+    <div class="qas-paper">
+      {% include "kaizen/_qas_sheet.html" %}
+    </div>
+  </div>
+<script>
+  document.getElementById('qasPrint').addEventListener('click', function () { window.print(); });
+  {% if auto_print %}
+  // "Print sheet" button: open the print window once the photos have loaded
+  window.addEventListener('load', function () { window.qasFit(); setTimeout(function () { window.print(); }, 300); });
+  {% endif %}
+</script>
+</body>
+</html>

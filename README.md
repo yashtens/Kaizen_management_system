@@ -49,6 +49,16 @@ kaizen_project/
 ```
 
 ## The kaizen sheet (form F/AFPL/QAS/48)
+The **kaizen page shows the kaizen as the company's KAIZEN IDEA SHEET** (layout of the Excel sheet
+"Audto supression and iOT.xlsx": yellow Vendor Code / Vendor Name / cluster header, then the form), for every login
+that may open the kaizen; portal-only fields (implementation date, HD numbers, MP worthy, cost saved, approved by)
+are in "More details" below it. **Print sheet** opens `/kaizen/<id>/sheet` and the print window: one A4 portrait
+page (Ctrl+P on the kaizen page prints the same). Very long texts are shrunk just enough to stay on one page.
+The form labels stay in English (controlled company form). Header values: `SHEET_VENDOR_CODE`,
+`SHEET_VENDOR_NAME`, `SHEET_CLUSTER` in `config.py`.
+Files: `templates/kaizen/_qas_sheet.html`, `static/css/sheet.css`, `kaizen_service.sheet_view()`;
+test `tests/test_print_sheet.py`.
+
 The Add/Edit Kaizen page has the same boxes as the printed sheet, in eight blocks:
 
 | Block | What goes in it |

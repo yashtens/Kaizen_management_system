@@ -28,7 +28,7 @@ class BrandTest(test_smoke.PortalTest):
         self.assertIn("img/favicon.png", home)
         emp.post("/kaizen/new", data=self.form(action="submit"))
         view = emp.get("/kaizen/1").get_data(as_text=True)
-        self.assertIn('class="print-logo"', view)
+        self.assertRegex(view, r'class="qas-logo"><img src="/static/img/aakar-emblem.png')   # printed idea sheet
         for url in ("/static/img/aakar-logo.png", "/static/img/aakar-emblem.png", "/static/img/favicon.png"):
             r = emp.get(url)
             self.assertEqual(r.status_code, 200, url)

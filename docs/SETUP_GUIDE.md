@@ -137,6 +137,13 @@ What is **not** translated (on purpose):
 - Excel downloads – they keep the English column headings of the original "Kaizen all department"
   sheet so the files stay the same as before.
 
+**Viewing and printing a kaizen:** every kaizen opens as the company's KAIZEN IDEA SHEET (form F/AFPL/QAS/48, the
+same boxes as the Excel sheet, with the yellow Vendor Code / Vendor Name / BAVA CHAKAN CLUSTER header). Click
+**Print sheet** to print it on one A4 portrait page – choose the printer, or "Save as PDF" to e-mail it inside the
+company. In the print window keep **Layout: Portrait** and **Scale: Default/100 %**, and turn off "Headers and
+footers". To change the vendor code, vendor name or cluster on the sheet, edit `SHEET_VENDOR_CODE`,
+`SHEET_VENDOR_NAME` and `SHEET_CLUSTER` in `config.py` and restart the portal.
+
 **To correct a Hindi word** (for example a word your shop floor uses differently):
 
 1. Open `kaizen\translations\hi.json` in Notepad.

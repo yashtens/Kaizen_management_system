@@ -1306,5 +1306,9 @@
   "To change a name, reset a password or switch a login off, open the employee on the Employees page.": "नाम बदलने, पासवर्ड रीसेट करने या लॉगिन बंद करने के लिए कर्मचारी पेज पर उस कर्मचारी को खोलें।",
   "You can also copy the two columns from Excel and paste them here. At most {n} at a time.": "आप एक्सेल से दोनों कॉलम कॉपी करके यहाँ पेस्ट भी कर सकते हैं। एक बार में अधिकतम {n}।",
   "– or –": "– या –",
-  "Showing the oldest {shown} of {total} waiting kaizens – please handle these first. The next ones appear here as you go.": "{total} लंबित काइज़ेन में से सबसे पुराने {shown} दिखाए जा रहे हैं – कृपया पहले इन्हें निपटाएँ। आगे के काइज़ेन निपटाते जाने पर यहाँ दिखते जाएँगे।"
+  "Showing the oldest {shown} of {total} waiting kaizens – please handle these first. The next ones appear here as you go.": "{total} लंबित काइज़ेन में से सबसे पुराने {shown} दिखाए जा रहे हैं – कृपया पहले इन्हें निपटाएँ। आगे के काइज़ेन निपटाते जाने पर यहाँ दिखते जाएँगे।",
+  "Kaizen idea sheet": "काइज़ेन आइडिया शीट",
+  "Back to the kaizen": "काइज़ेन पर वापस जाएँ",
+  "A4 landscape, one page. In the print window choose your printer or \"Save as PDF\".": "A4 आड़ा (लैंडस्केप), एक पेज। प्रिंट विंडो में अपना प्रिंटर या \"Save as PDF\" चुनें।",
+  "More details": "अन्य विवरण"
 }

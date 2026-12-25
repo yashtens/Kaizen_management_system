@@ -124,21 +124,21 @@
     </div>
     <div class="col-6 col-md-3 col-xl">
       <label class="form-label small mb-0" for="cell">{{ _('Department') }}</label>
-      <select class="form-select form-select-sm" id="cell" name="cell">
+      <select data-picker class="form-select form-select-sm" id="cell" name="cell">
         <option value="">{{ _('All departments') }}</option>
         {% for c in cells if c.active or f.cell == c.id|string %}<option value="{{ c.id }}" {{ 'selected' if f.cell == c.id|string }}>{{ c.name }}</option>{% endfor %}
       </select>
     </div>
     <div class="col-6 col-md-3 col-xl">
       <label class="form-label small mb-0" for="pillar">{{ _('Pillar') }}</label>
-      <select class="form-select form-select-sm" id="pillar" name="pillar">
+      <select data-picker class="form-select form-select-sm" id="pillar" name="pillar">
         <option value="">{{ _('All pillars') }}</option>
         {% for p in pillars if p.active or f.pillar == p.id|string %}<option value="{{ p.id }}" {{ 'selected' if f.pillar == p.id|string }}>{{ p.name }}</option>{% endfor %}
       </select>
     </div>
     <div class="col-6 col-md-3 col-xl">
       <label class="form-label small mb-0" for="theme">{{ _('Theme') }}</label>
-      <select class="form-select form-select-sm" id="theme" name="theme">
+      <select data-picker class="form-select form-select-sm" id="theme" name="theme">
         <option value="">{{ _('All themes') }}</option>
         {% for t in themes if t.active or f.theme == t.id|string %}<option value="{{ t.id }}" {{ 'selected' if f.theme == t.id|string }}>{{ t.name }}</option>{% endfor %}
       </select>

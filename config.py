@@ -49,4 +49,9 @@ class Config:
     AUDIT_PAGE_SIZE = 50
 
     COMPANY_NAME = "Aakar Foundry Pvt. Ltd."
+
+    # --- Kaizen idea sheet (form F/AFPL/QAS/48): the yellow header of the company's Excel sheet -----------
+    SHEET_VENDOR_CODE = "116814"
+    SHEET_VENDOR_NAME = "Aakar Foundry Pvt.Ltd."
+    SHEET_CLUSTER = "BAVA CHAKAN CLUSTER"
     APP_NAME = "AFPL Kaizen Portal"

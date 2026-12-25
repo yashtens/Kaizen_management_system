@@ -45,6 +45,9 @@ GET_TABLE = [
     ("/kaizen/{appr}/edit", {"E2", "C1", "admin"}, 200),
     ("/kaizen/{draft}", {"W1"}, 200),                               # drafts are private
     ("/kaizen/{draft}/edit", {"W1"}, 200),
+    ("/kaizen/{sub}/sheet", {"W1", "S1", "H1", "C1", "admin"}, 200),   # printed idea sheet: same as viewing
+    ("/kaizen/{appr}/sheet", NOT_EMPLOYEE, 200),
+    ("/kaizen/{draft}/sheet", {"W1"}, 200),
     ("/kaizen/{w1appr}/correction", {"W1"}, 200),                   # own approved kaizen
     ("/register", NOT_EMPLOYEE, 200),
     ("/dashboard", NOT_EMPLOYEE, 200),

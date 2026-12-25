@@ -28,7 +28,7 @@
     {# Employee login: given by a Supervisor; its department is always the Supervisor's department #}
     <div class="col-md-6">
       <label class="form-label req" for="supervisor_id">{{ _('Works under Supervisor') }}</label>
-      <select class="form-select form-select-lg" id="supervisor_id" name="supervisor_id" aria-describedby="supHelp">
+      <select data-picker class="form-select form-select-lg" id="supervisor_id" name="supervisor_id" aria-describedby="supHelp">
         {% if not supervisor or not supervisor.active %}<option value="">{{ _('-- Select --') }}</option>{% endif %}
         {% for s in supervisors %}
         <option value="{{ s.id }}" {{ 'selected' if s.id == u['supervisor_id'] }}>{{ s.name }} ({{ s.emp_code }}) · {{ s.cell_name }}</option>
@@ -40,7 +40,7 @@
     {% else %}
     <div class="col-md-6">
       <label class="form-label" for="cell_id">{{ _('Department') }}</label>
-      <select class="form-select form-select-lg" id="cell_id" name="cell_id">
+      <select data-picker class="form-select form-select-lg" id="cell_id" name="cell_id">
         <option value="">{{ _('-- None --') }}</option>
         {% for c in cells if c.active or (u['cell_id']|string) == (c.id|string) %}
         <option value="{{ c.id }}" {{ 'selected' if (u['cell_id']|string) == (c.id|string) }}>{{ c.name }}{{ ' (' ~ _('inactive') ~ ')' if not c.active }}</option>
